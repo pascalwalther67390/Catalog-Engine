@@ -6,6 +6,11 @@ import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import type { Product } from "@shared/schema";
 
+function stripHtml(html: string): string {
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  return doc.body.textContent || "";
+}
+
 interface ProductQuickViewProps {
   product: Product | null;
   open: boolean;
@@ -18,6 +23,8 @@ export function ProductQuickView({ product, open, onOpenChange }: ProductQuickVi
   const discount = product.originalPrice
     ? Math.round((1 - Number(product.price) / Number(product.originalPrice)) * 100)
     : 0;
+
+  const descriptionText = stripHtml(product.shortDescription || product.description);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -62,25 +69,25 @@ export function ProductQuickView({ product, open, onOpenChange }: ProductQuickVi
                 ))}
               </div>
               <span className="text-sm text-muted-foreground">
-                {product.rating} ({product.reviewCount.toLocaleString()} reviews)
+                {product.rating} ({product.reviewCount.toLocaleString()} avis)
               </span>
             </div>
 
             <div className="flex items-baseline gap-2">
               <span className="text-2xl font-bold" data-testid="text-quickview-price">
-                ${Number(product.price).toFixed(2)}
+                {Number(product.price).toFixed(2)} &euro;
               </span>
               {product.originalPrice && (
                 <span className="text-sm text-muted-foreground line-through">
-                  ${Number(product.originalPrice).toFixed(2)}
+                  {Number(product.originalPrice).toFixed(2)} &euro;
                 </span>
               )}
             </div>
 
             <Separator />
 
-            <p className="text-sm text-muted-foreground leading-relaxed line-clamp-4">
-              {product.description}
+            <p className="text-sm text-muted-foreground leading-relaxed line-clamp-4" data-testid="text-quickview-description">
+              {descriptionText}
             </p>
 
             <div className="flex flex-wrap gap-1">
@@ -94,18 +101,18 @@ export function ProductQuickView({ product, open, onOpenChange }: ProductQuickVi
             <div className="mt-auto flex items-center gap-2">
               {product.inStock ? (
                 <Badge variant="secondary" className="text-xs text-emerald-600 dark:text-emerald-400">
-                  In Stock
+                  En stock
                 </Badge>
               ) : (
                 <Badge variant="secondary" className="text-xs text-destructive">
-                  Out of Stock
+                  Rupture de stock
                 </Badge>
               )}
             </div>
 
             <Link href={`/product/${product.id}`}>
               <Button className="w-full" onClick={() => onOpenChange(false)} data-testid="button-view-details">
-                View Full Details
+                Voir les détails
                 <ExternalLink className="ml-2 h-4 w-4" />
               </Button>
             </Link>

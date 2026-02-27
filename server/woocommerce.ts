@@ -5,6 +5,23 @@ import { storage } from "./storage";
 import * as fs from "fs";
 import * as path from "path";
 import * as crypto from "crypto";
+import sanitizeHtml from "sanitize-html";
+
+function sanitize(html: string): string {
+  return sanitizeHtml(html, {
+    allowedTags: sanitizeHtml.defaults.allowedTags.concat(["img", "h1", "h2", "h3", "h4", "h5", "h6", "span", "div", "br"]),
+    allowedAttributes: {
+      ...sanitizeHtml.defaults.allowedAttributes,
+      span: ["style"],
+      div: ["style", "dir"],
+      img: ["src", "alt", "width", "height"],
+    },
+    allowedStyles: {
+      span: { color: [/.*/] },
+      div: { color: [/.*/] },
+    },
+  });
+}
 
 const getConfig = () => ({
   wpBaseUrl: process.env.WP_BASE_URL || "",
@@ -525,8 +542,8 @@ export async function getImportPreview(): Promise<ImportSyncPreview[]> {
       price: wcp.price,
       regular_price: wcp.regular_price || "",
       sale_price: wcp.sale_price || "",
-      description: wcp.description || "",
-      short_description: wcp.short_description || "",
+      description: sanitize(wcp.description || ""),
+      short_description: sanitize(wcp.short_description || ""),
       stock_status: wcp.stock_status || "",
       type: wcp.type || "",
       status: wcp.status || "",
@@ -637,8 +654,8 @@ export async function importProducts(dryRun: boolean = false): Promise<{ results
 
         const created = await storage.createProduct({
           name: wcp.name,
-          description: wcp.description || "",
-          shortDescription: wcp.short_description || "",
+          description: sanitize(wcp.description || ""),
+          shortDescription: sanitize(wcp.short_description || ""),
           price: wcPrice,
           originalPrice: wcOriginalPrice,
           category,
@@ -717,8 +734,8 @@ export async function importProducts(dryRun: boolean = false): Promise<{ results
 
         const updateData: any = {
           name: wcp.name,
-          description: wcp.description || localProduct.description,
-          shortDescription: wcp.short_description || localProduct.shortDescription || "",
+          description: sanitize(wcp.description || "") || localProduct.description,
+          shortDescription: sanitize(wcp.short_description || "") || localProduct.shortDescription || "",
           price: wcPrice,
           originalPrice: wcOriginalPrice,
           category,

@@ -33,13 +33,13 @@ export function ProductCard({ product, onQuickView }: ProductCardProps) {
               </Badge>
             )}
             {product.featured && (
-              <Badge className="text-xs">Featured</Badge>
+              <Badge className="text-xs">Vedette</Badge>
             )}
           </div>
 
           {!product.inStock && (
             <div className="absolute inset-0 flex items-center justify-center rounded-t-lg bg-background/60 backdrop-blur-sm">
-              <Badge variant="secondary" className="text-sm">Out of Stock</Badge>
+              <Badge variant="secondary" className="text-sm">Rupture de stock</Badge>
             </div>
           )}
 
@@ -93,11 +93,11 @@ export function ProductCard({ product, onQuickView }: ProductCardProps) {
 
         <div className="mt-auto flex items-baseline gap-2 pt-1">
           <span className="text-lg font-bold" data-testid={`text-price-${product.id}`}>
-            ${Number(product.price).toFixed(2)}
+            {Number(product.price).toFixed(2)} &euro;
           </span>
           {product.originalPrice && (
             <span className="text-sm text-muted-foreground line-through">
-              ${Number(product.originalPrice).toFixed(2)}
+              {Number(product.originalPrice).toFixed(2)} &euro;
             </span>
           )}
         </div>
