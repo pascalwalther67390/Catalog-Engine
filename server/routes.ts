@@ -164,7 +164,8 @@ export async function registerRoutes(
         return res.status(400).json({ message: `Missing configuration: ${config.missing.join(", ")}` });
       }
       const dryRun = req.body.dryRun === true;
-      const result = await syncProducts(dryRun);
+      const productIds = Array.isArray(req.body.productIds) ? req.body.productIds : undefined;
+      const result = await syncProducts(dryRun, productIds);
       res.json(result);
     } catch (error: any) {
       res.status(500).json({ message: `Sync failed: ${error.message}` });

@@ -22,6 +22,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import type { ProductSyncPreview, ImportSyncPreview, SyncLog } from "@shared/schema";
@@ -56,36 +57,73 @@ function ChangeIcon({ syncStatus }: { syncStatus: string }) {
   return <ArrowUpCircle className="h-3 w-3 text-blue-500" />;
 }
 
-function ExportPreviewRow({ item }: { item: ProductSyncPreview }) {
+function ExportPreviewRow({
+  item,
+  checked,
+  onCheck,
+  onSyncOne,
+  syncing,
+}: {
+  item: ProductSyncPreview;
+  checked: boolean;
+  onCheck: (checked: boolean) => void;
+  onSyncOne: (id: number) => void;
+  syncing: boolean;
+}) {
   const [expanded, setExpanded] = useState(false);
+  const isActionable = item.syncStatus === "NEW" || item.syncStatus === "UPDATE";
 
   return (
     <div className="border-b last:border-b-0">
-      <button
-        className="flex w-full items-center gap-4 p-4 text-left hover-elevate active-elevate-2"
-        onClick={() => setExpanded(!expanded)}
-        data-testid={`row-export-product-${item.product.id}`}
-      >
-        <img
-          src={item.product.image}
-          alt={item.product.name}
-          className="h-10 w-10 rounded-md bg-muted object-cover shrink-0"
-          data-testid={`img-export-product-${item.product.id}`}
-        />
-        <div className="flex-1 min-w-0">
-          <p className="text-sm font-medium truncate" data-testid={`text-export-name-${item.product.id}`}>{item.product.name}</p>
-          <p className="text-xs text-muted-foreground">
-            SKU: {item.product.sku || "N/A"}
-            {item.product.wcProductId && <span> &middot; WC #{item.product.wcProductId}</span>}
-          </p>
-        </div>
-        <StatusBadge status={item.syncStatus} />
-        {expanded ? <ChevronUp className="h-4 w-4 text-muted-foreground shrink-0" /> : <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" />}
-      </button>
+      <div className="flex items-center gap-2 p-4">
+        {isActionable && (
+          <Checkbox
+            checked={checked}
+            onCheckedChange={(v) => onCheck(!!v)}
+            data-testid={`checkbox-export-${item.product.id}`}
+            className="shrink-0"
+          />
+        )}
+        {!isActionable && <div className="w-4 shrink-0" />}
+        <button
+          className="flex flex-1 items-center gap-4 text-left hover-elevate active-elevate-2 min-w-0"
+          onClick={() => setExpanded(!expanded)}
+          data-testid={`row-export-product-${item.product.id}`}
+        >
+          <img
+            src={item.product.image}
+            alt={item.product.name}
+            className="h-10 w-10 rounded-md bg-muted object-cover shrink-0"
+            data-testid={`img-export-product-${item.product.id}`}
+          />
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-medium truncate" data-testid={`text-export-name-${item.product.id}`}>{item.product.name}</p>
+            <p className="text-xs text-muted-foreground">
+              {item.product.sku ? `SKU: ${item.product.sku}` : `WC#${item.product.wcProductId}`}
+              {item.product.wcProductId && item.product.sku && <span> &middot; WC #{item.product.wcProductId}</span>}
+            </p>
+          </div>
+          <StatusBadge status={item.syncStatus} />
+          {expanded ? <ChevronUp className="h-4 w-4 text-muted-foreground shrink-0" /> : <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" />}
+        </button>
+        {isActionable && (
+          <Button
+            size="sm"
+            variant="outline"
+            className="shrink-0"
+            disabled={syncing}
+            onClick={() => onSyncOne(item.product.id)}
+            data-testid={`button-sync-one-${item.product.id}`}
+          >
+            <Upload className="h-3 w-3 mr-1" />
+            Sync
+          </Button>
+        )}
+      </div>
       {expanded && (
         <div className="px-4 pb-4 pl-18">
-          <div className="ml-14 rounded-md bg-muted/50 p-3">
-            <p className="text-xs font-medium mb-2 text-muted-foreground">Changes:</p>
+          <div className="ml-20 rounded-md bg-muted/50 p-3">
+            <p className="text-xs font-medium mb-2 text-muted-foreground">Modifications :</p>
             <ul className="space-y-1">
               {item.changes.map((change, i) => (
                 <li key={i} className="text-xs text-muted-foreground flex items-start gap-2">
@@ -137,7 +175,7 @@ function ImportPreviewRow({ item }: { item: ImportSyncPreview }) {
       {expanded && (
         <div className="px-4 pb-4 pl-18">
           <div className="ml-14 rounded-md bg-muted/50 p-3">
-            <p className="text-xs font-medium mb-2 text-muted-foreground">Changes:</p>
+            <p className="text-xs font-medium mb-2 text-muted-foreground">Modifications :</p>
             <ul className="space-y-1">
               {item.changes.map((change, i) => (
                 <li key={i} className="text-xs text-muted-foreground flex items-start gap-2">
@@ -194,11 +232,11 @@ function StatCards({ data, type }: { data: Array<{ syncStatus: string }>; type: 
       </Card>
       <Card className="p-4 text-center">
         <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400" data-testid={`text-${type}-new`}>{newCount}</p>
-        <p className="text-xs text-muted-foreground">New</p>
+        <p className="text-xs text-muted-foreground">Nouveau</p>
       </Card>
       <Card className="p-4 text-center">
         <p className="text-2xl font-bold text-blue-600 dark:text-blue-400" data-testid={`text-${type}-update`}>{updateCount}</p>
-        <p className="text-xs text-muted-foreground">Update</p>
+        <p className="text-xs text-muted-foreground">Mise à jour</p>
       </Card>
       <Card className="p-4 text-center">
         <p className="text-2xl font-bold text-muted-foreground" data-testid={`text-${type}-ok`}>{okCount}</p>
@@ -214,7 +252,7 @@ function SyncResultsCard({ data, variables }: { data: any; variables: any }) {
   return (
     <Card className="mt-4 p-4">
       <h3 className="text-sm font-medium mb-3" data-testid="text-sync-results">
-        {variables ? "Dry-run" : "Sync"} Results
+        {variables?.dryRun ? "Dry-run" : "Sync"} — Résultats
       </h3>
       <div className="space-y-2">
         {data.results?.map((r: any, i: number) => (
@@ -227,10 +265,10 @@ function SyncResultsCard({ data, variables }: { data: any; variables: any }) {
       </div>
       <Separator className="my-3" />
       <div className="flex items-center gap-4 text-xs text-muted-foreground">
-        <span>New: {data.totalNew}</span>
-        <span>Updated: {data.totalUpdated}</span>
-        <span>Skipped: {data.totalSkipped}</span>
-        <span>Errors: {data.totalErrors}</span>
+        <span>Nouveau : {data.totalNew}</span>
+        <span>Mis à jour : {data.totalUpdated}</span>
+        <span>Ignoré : {data.totalSkipped}</span>
+        <span>Erreurs : {data.totalErrors}</span>
       </div>
     </Card>
   );
@@ -259,6 +297,7 @@ export default function SyncPage() {
   const { toast } = useToast();
   const [direction, setDirection] = useState<"export" | "import">("export");
   const [showLogs, setShowLogs] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
 
   const configQuery = useQuery<{ configured: boolean; missing: string[] }>({
     queryKey: ["/api/sync/config"],
@@ -282,40 +321,40 @@ export default function SyncPage() {
   });
 
   const exportMutation = useMutation({
-    mutationFn: async (dryRun: boolean) => {
-      const res = await apiRequest("POST", "/api/sync/run", { dryRun });
+    mutationFn: async ({ dryRun, productIds }: { dryRun: boolean; productIds?: number[] }) => {
+      const res = await apiRequest("POST", "/api/sync/run", { dryRun, productIds });
       return res.json();
     },
-    onSuccess: (data, dryRun) => {
+    onSuccess: (data, vars) => {
       toast({
-        title: dryRun ? "Export dry-run completed" : "Export completed",
-        description: `${data.totalNew} new, ${data.totalUpdated} updated, ${data.totalSkipped} skipped, ${data.totalErrors} errors`,
+        title: vars.dryRun ? "Dry-run export terminé" : "Export terminé",
+        description: `${data.totalNew} nouveau, ${data.totalUpdated} mis à jour, ${data.totalSkipped} ignoré, ${data.totalErrors} erreurs`,
       });
       queryClient.invalidateQueries({ queryKey: ["/api/sync/preview"] });
       queryClient.invalidateQueries({ queryKey: ["/api/sync/logs"] });
       queryClient.invalidateQueries({ queryKey: ["/api/products"] });
     },
     onError: (error: Error) => {
-      toast({ title: "Export failed", description: error.message, variant: "destructive" });
+      toast({ title: "Export échoué", description: error.message, variant: "destructive" });
     },
   });
 
   const importMutation = useMutation({
-    mutationFn: async (dryRun: boolean) => {
+    mutationFn: async ({ dryRun }: { dryRun: boolean }) => {
       const res = await apiRequest("POST", "/api/sync/import/run", { dryRun });
       return res.json();
     },
-    onSuccess: (data, dryRun) => {
+    onSuccess: (data, vars) => {
       toast({
-        title: dryRun ? "Import dry-run completed" : "Import completed",
-        description: `${data.totalNew} new, ${data.totalUpdated} updated, ${data.totalSkipped} skipped, ${data.totalErrors} errors`,
+        title: vars.dryRun ? "Dry-run import terminé" : "Import terminé",
+        description: `${data.totalNew} nouveau, ${data.totalUpdated} mis à jour, ${data.totalSkipped} ignoré, ${data.totalErrors} erreurs`,
       });
       queryClient.invalidateQueries({ queryKey: ["/api/sync/import/preview"] });
       queryClient.invalidateQueries({ queryKey: ["/api/sync/logs"] });
       queryClient.invalidateQueries({ queryKey: ["/api/products"] });
     },
     onError: (error: Error) => {
-      toast({ title: "Import failed", description: error.message, variant: "destructive" });
+      toast({ title: "Import échoué", description: error.message, variant: "destructive" });
     },
   });
 
@@ -325,6 +364,38 @@ export default function SyncPage() {
   const previewLoading = isExport ? exportPreviewQuery.isLoading : importPreviewQuery.isLoading;
   const previewFetching = isExport ? exportPreviewQuery.isFetching : importPreviewQuery.isFetching;
   const mutation = isExport ? exportMutation : importMutation;
+
+  const exportPreview = (exportPreviewQuery.data || []) as ProductSyncPreview[];
+  const actionableItems = exportPreview.filter((p) => p.syncStatus === "NEW" || p.syncStatus === "UPDATE");
+  const allActionableSelected = actionableItems.length > 0 && actionableItems.every((p) => selectedIds.has(p.product.id));
+  const someSelected = actionableItems.some((p) => selectedIds.has(p.product.id));
+
+  const toggleSelectAll = () => {
+    if (allActionableSelected) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(actionableItems.map((p) => p.product.id)));
+    }
+  };
+
+  const toggleOne = (id: number, checked: boolean) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (checked) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  };
+
+  const handleExport = (dryRun: boolean) => {
+    const ids = selectedIds.size > 0 ? Array.from(selectedIds) : undefined;
+    exportMutation.mutate({ dryRun, productIds: ids });
+  };
+
+  const handleSyncOne = (id: number) => {
+    exportMutation.mutate({ dryRun: false, productIds: [id] });
+  };
+
   const newCount = previewData.filter((p) => p.syncStatus === "NEW").length;
   const updateCount = previewData.filter((p) => p.syncStatus === "UPDATE").length;
 
@@ -333,10 +404,10 @@ export default function SyncPage() {
       <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
         <div className="mb-8">
           <h1 className="text-2xl font-bold tracking-tight" data-testid="text-sync-heading">
-            WooCommerce Sync
+            Synchronisation WooCommerce
           </h1>
           <p className="mt-1 text-muted-foreground">
-            Import products from WooCommerce or export your catalog to your store.
+            Importez des produits depuis WooCommerce ou exportez votre catalogue vers votre boutique.
           </p>
         </div>
 
@@ -345,12 +416,12 @@ export default function SyncPage() {
             <div className="flex items-start gap-3">
               <AlertCircle className="h-5 w-5 text-destructive shrink-0 mt-0.5" />
               <div>
-                <h3 className="text-sm font-medium">Configuration Incomplete</h3>
+                <h3 className="text-sm font-medium">Configuration incomplète</h3>
                 <p className="text-sm text-muted-foreground mt-1">
-                  Missing environment variables: {configQuery.data?.missing.join(", ")}
+                  Variables d'environnement manquantes : {configQuery.data?.missing.join(", ")}
                 </p>
                 <p className="text-xs text-muted-foreground mt-2">
-                  Set these in your Replit Secrets to enable WooCommerce sync.
+                  Configurez-les dans les Secrets Replit pour activer la synchronisation WooCommerce.
                 </p>
               </div>
             </div>
@@ -366,7 +437,7 @@ export default function SyncPage() {
                 data-testid="button-mode-export"
               >
                 <Upload className="mr-2 h-4 w-4" />
-                Export to WooCommerce
+                Exporter vers WooCommerce
               </Button>
               <Button
                 variant={!isExport ? "default" : "outline"}
@@ -374,7 +445,7 @@ export default function SyncPage() {
                 data-testid="button-mode-import"
               >
                 <Download className="mr-2 h-4 w-4" />
-                Import from WooCommerce
+                Importer depuis WooCommerce
               </Button>
             </div>
 
@@ -383,30 +454,59 @@ export default function SyncPage() {
             <div className="mb-6 flex flex-wrap items-center gap-2">
               <Button
                 variant="outline"
-                onClick={() => isExport ? exportPreviewQuery.refetch() : importPreviewQuery.refetch()}
+                onClick={() => {
+                  setSelectedIds(new Set());
+                  isExport ? exportPreviewQuery.refetch() : importPreviewQuery.refetch();
+                }}
                 disabled={previewFetching}
                 data-testid="button-refresh-preview"
               >
                 <RefreshCw className={`mr-2 h-4 w-4 ${previewFetching ? "animate-spin" : ""}`} />
-                Refresh Preview
+                Actualiser
               </Button>
-              <Button
-                variant="secondary"
-                onClick={() => mutation.mutate(true)}
-                disabled={mutation.isPending}
-                data-testid="button-dry-run"
-              >
-                <Eye className="mr-2 h-4 w-4" />
-                {mutation.isPending ? "Running..." : "Dry-run"}
-              </Button>
-              <Button
-                onClick={() => mutation.mutate(false)}
-                disabled={mutation.isPending || (newCount === 0 && updateCount === 0)}
-                data-testid={isExport ? "button-export" : "button-import"}
-              >
-                {isExport ? <Upload className="mr-2 h-4 w-4" /> : <Download className="mr-2 h-4 w-4" />}
-                {mutation.isPending ? (isExport ? "Exporting..." : "Importing...") : (isExport ? "Export" : "Import")}
-              </Button>
+
+              {isExport ? (
+                <>
+                  <Button
+                    variant="secondary"
+                    onClick={() => handleExport(true)}
+                    disabled={exportMutation.isPending}
+                    data-testid="button-dry-run"
+                  >
+                    <Eye className="mr-2 h-4 w-4" />
+                    {exportMutation.isPending ? "En cours..." : selectedIds.size > 0 ? `Dry-run (${selectedIds.size})` : "Dry-run (tous)"}
+                  </Button>
+                  <Button
+                    onClick={() => handleExport(false)}
+                    disabled={exportMutation.isPending || (selectedIds.size === 0 && newCount === 0 && updateCount === 0)}
+                    data-testid="button-export"
+                  >
+                    <Upload className="mr-2 h-4 w-4" />
+                    {exportMutation.isPending ? "Export..." : selectedIds.size > 0 ? `Exporter (${selectedIds.size})` : "Exporter tout"}
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Button
+                    variant="secondary"
+                    onClick={() => importMutation.mutate({ dryRun: true })}
+                    disabled={importMutation.isPending}
+                    data-testid="button-dry-run"
+                  >
+                    <Eye className="mr-2 h-4 w-4" />
+                    {importMutation.isPending ? "En cours..." : "Dry-run"}
+                  </Button>
+                  <Button
+                    onClick={() => importMutation.mutate({ dryRun: false })}
+                    disabled={importMutation.isPending || (newCount === 0 && updateCount === 0)}
+                    data-testid="button-import"
+                  >
+                    <Download className="mr-2 h-4 w-4" />
+                    {importMutation.isPending ? "Import..." : "Importer"}
+                  </Button>
+                </>
+              )}
+
               <div className="ml-auto">
                 <Button
                   variant="ghost"
@@ -418,7 +518,7 @@ export default function SyncPage() {
                   data-testid="button-toggle-logs"
                 >
                   <ScrollText className="mr-1 h-4 w-4" />
-                  {showLogs ? "Hide Logs" : "Show Logs"}
+                  {showLogs ? "Masquer les logs" : "Voir les logs"}
                 </Button>
               </div>
             </div>
@@ -427,9 +527,41 @@ export default function SyncPage() {
               <PreviewSkeleton />
             ) : previewData.length > 0 ? (
               <Card>
+                {isExport && actionableItems.length > 0 && (
+                  <div className="flex items-center gap-3 px-4 py-3 border-b bg-muted/30">
+                    <Checkbox
+                      checked={allActionableSelected}
+                      onCheckedChange={toggleSelectAll}
+                      data-testid="checkbox-select-all"
+                    />
+                    <span className="text-xs text-muted-foreground">
+                      {selectedIds.size > 0
+                        ? `${selectedIds.size} produit${selectedIds.size > 1 ? "s" : ""} sélectionné${selectedIds.size > 1 ? "s" : ""}`
+                        : `Tout sélectionner (${actionableItems.length})`}
+                    </span>
+                    {selectedIds.size > 0 && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="text-xs h-6 px-2"
+                        onClick={() => setSelectedIds(new Set())}
+                        data-testid="button-clear-selection"
+                      >
+                        Effacer
+                      </Button>
+                    )}
+                  </div>
+                )}
                 {isExport
                   ? (previewData as ProductSyncPreview[]).map((item) => (
-                      <ExportPreviewRow key={item.product.id} item={item} />
+                      <ExportPreviewRow
+                        key={item.product.id}
+                        item={item}
+                        checked={selectedIds.has(item.product.id)}
+                        onCheck={(checked) => toggleOne(item.product.id, checked)}
+                        onSyncOne={handleSyncOne}
+                        syncing={exportMutation.isPending}
+                      />
                     ))
                   : (previewData as ImportSyncPreview[]).map((item) => (
                       <ImportPreviewRow key={item.wcProduct.id} item={item} />
@@ -439,8 +571,8 @@ export default function SyncPage() {
               <Card className="p-8 text-center">
                 <p className="text-muted-foreground" data-testid="text-empty-preview">
                   {isExport
-                    ? "No local products with SKUs to export."
-                    : "No products with SKUs found in WooCommerce."}
+                    ? "Aucun produit local à exporter."
+                    : "Aucun produit trouvé dans WooCommerce."}
                 </p>
               </Card>
             )}
@@ -450,7 +582,7 @@ export default function SyncPage() {
             {showLogs && (
               <div className="mt-6">
                 <div className="flex items-center justify-between mb-4">
-                  <h2 className="text-sm font-medium">Sync Logs</h2>
+                  <h2 className="text-sm font-medium">Logs de synchronisation</h2>
                   <Button
                     variant="ghost"
                     size="sm"
@@ -458,7 +590,7 @@ export default function SyncPage() {
                     data-testid="button-refresh-logs"
                   >
                     <RefreshCw className={`mr-1 h-3 w-3 ${logsQuery.isFetching ? "animate-spin" : ""}`} />
-                    Refresh
+                    Actualiser
                   </Button>
                 </div>
                 {logsQuery.isLoading ? (
@@ -473,7 +605,7 @@ export default function SyncPage() {
                   </Card>
                 ) : (
                   <Card className="p-8 text-center">
-                    <p className="text-muted-foreground">No sync logs yet. Run a sync to see activity here.</p>
+                    <p className="text-muted-foreground">Aucun log de synchronisation. Lancez une sync pour voir l'activité ici.</p>
                   </Card>
                 )}
               </div>

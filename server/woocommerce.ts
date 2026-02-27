@@ -349,8 +349,11 @@ export async function getSyncPreview(): Promise<ProductSyncPreview[]> {
   return previews;
 }
 
-export async function syncProducts(dryRun: boolean = false): Promise<{ results: Array<{ sku: string; status: string; message: string }>; totalNew: number; totalUpdated: number; totalSkipped: number; totalErrors: number }> {
-  const allProducts = await db.select().from(products);
+export async function syncProducts(dryRun: boolean = false, productIds?: number[]): Promise<{ results: Array<{ sku: string; status: string; message: string }>; totalNew: number; totalUpdated: number; totalSkipped: number; totalErrors: number }> {
+  let allProducts = await db.select().from(products);
+  if (productIds && productIds.length > 0) {
+    allProducts = allProducts.filter((p) => productIds.includes(p.id));
+  }
   const results: Array<{ sku: string; status: string; message: string }> = [];
   let totalNew = 0;
   let totalUpdated = 0;
