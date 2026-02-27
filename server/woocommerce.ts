@@ -126,13 +126,17 @@ function computeDiffs(product: Product, wcProduct: any): string[] {
 
   if (wcProduct.name !== product.name) diffs.push(`Name: "${wcProduct.name}" → "${product.name}"`);
 
-  const wcRegularPrice = wcProduct.regular_price || "0";
-  const localRegularPrice = product.originalPrice ? String(product.originalPrice) : String(product.price);
-  if (wcRegularPrice !== localRegularPrice) diffs.push(`Regular price: ${wcRegularPrice} → ${localRegularPrice}`);
+  const isVariable = wcProduct.type === "variable" || wcProduct.type === "grouped";
 
-  const wcSalePrice = wcProduct.sale_price || "";
-  const localSalePrice = product.originalPrice ? String(product.price) : "";
-  if (wcSalePrice !== localSalePrice) diffs.push(`Sale price: "${wcSalePrice}" → "${localSalePrice}"`);
+  if (!isVariable) {
+    const wcRegularPrice = wcProduct.regular_price || "";
+    const localRegularPrice = product.originalPrice ? String(product.originalPrice) : String(product.price);
+    if (wcRegularPrice && wcRegularPrice !== localRegularPrice) diffs.push(`Regular price: ${wcRegularPrice} → ${localRegularPrice}`);
+
+    const wcSalePrice = wcProduct.sale_price || "";
+    const localSalePrice = product.originalPrice ? String(product.price) : "";
+    if (wcSalePrice !== localSalePrice) diffs.push(`Sale price: "${wcSalePrice}" → "${localSalePrice}"`);
+  }
 
   const wcDescPlain = stripHtml(wcProduct.description || "");
   const localDescPlain = stripHtml(product.description || "");
@@ -174,17 +178,19 @@ async function createWcProduct(product: Product): Promise<any> {
   return res.json();
 }
 
-async function updateWcProduct(wcProductId: number, product: Product, skipDescription: boolean = false): Promise<any> {
+async function updateWcProduct(wcProductId: number, product: Product, options: { skipDescription?: boolean; skipPrices?: boolean } = {}): Promise<any> {
   const body: any = {
     name: product.name,
-    regular_price: product.originalPrice ? String(product.originalPrice) : String(product.price),
-    sale_price: product.originalPrice ? String(product.price) : "",
     manage_stock: true,
     stock_status: product.inStock ? "instock" : "outofstock",
     categories: [{ name: product.category }],
     tags: product.tags.map((t) => ({ name: t })),
   };
-  if (!skipDescription) {
+  if (!options.skipPrices) {
+    body.regular_price = product.originalPrice ? String(product.originalPrice) : String(product.price);
+    body.sale_price = product.originalPrice ? String(product.price) : "";
+  }
+  if (!options.skipDescription) {
     body.description = product.description;
     body.short_description = product.shortDescription || product.description.substring(0, 200);
   }
@@ -438,7 +444,11 @@ export async function syncProducts(dryRun: boolean = false): Promise<{ results: 
 
         if (diffs.filter(d => d !== "Image changed").length > 0) {
           const isImportedProduct = !product.sku && !!product.wcProductId;
-          await updateWcProduct(wcProductId, product, isImportedProduct);
+          const isVariable = product.productType === "variable" || product.productType === "grouped";
+          await updateWcProduct(wcProductId, product, {
+            skipDescription: isImportedProduct,
+            skipPrices: isVariable,
+          });
           await addLog(product.id, product.sku, "UPDATE", "success", `Updated WC product #${wcProductId}`);
         }
 
