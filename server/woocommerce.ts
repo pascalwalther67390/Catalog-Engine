@@ -88,6 +88,35 @@ async function lookupWcProductBySku(sku: string): Promise<{ found: boolean; prod
   }
 }
 
+async function lookupWcProductById(wcProductId: number): Promise<{ found: boolean; product: any | null; error?: string }> {
+  try {
+    const res = await fetch(wcUrl(`products/${wcProductId}`));
+    if (res.status === 404) {
+      return { found: false, product: null };
+    }
+    if (res.status === 401 || res.status === 403) {
+      return { found: false, product: null, error: `Authentication failed (${res.status})` };
+    }
+    if (!res.ok) {
+      return { found: false, product: null, error: `WC API error (${res.status})` };
+    }
+    const data = await res.json();
+    return { found: true, product: data };
+  } catch (err: any) {
+    return { found: false, product: null, error: `Network error: ${err.message}` };
+  }
+}
+
+async function lookupWcProduct(product: Product): Promise<{ found: boolean; product: any | null; error?: string }> {
+  if (product.sku) {
+    return lookupWcProductBySku(product.sku);
+  }
+  if (product.wcProductId) {
+    return lookupWcProductById(product.wcProductId);
+  }
+  return { found: false, product: null };
+}
+
 function computeDiffs(product: Product, wcProduct: any): string[] {
   const diffs: string[] = [];
 
@@ -113,15 +142,15 @@ async function createWcProduct(product: Product): Promise<any> {
   const body: any = {
     name: product.name,
     description: product.description,
-    short_description: product.description.substring(0, 200),
+    short_description: product.shortDescription || product.description.substring(0, 200),
     regular_price: product.originalPrice ? String(product.originalPrice) : String(product.price),
     sale_price: product.originalPrice ? String(product.price) : "",
-    sku: product.sku,
     manage_stock: true,
     stock_status: product.inStock ? "instock" : "outofstock",
     categories: [{ name: product.category }],
     tags: product.tags.map((t) => ({ name: t })),
   };
+  if (product.sku) body.sku = product.sku;
 
   const res = await fetch(wcUrl("products"), {
     method: "POST",
@@ -143,15 +172,15 @@ async function updateWcProduct(wcProductId: number, product: Product): Promise<a
   const body: any = {
     name: product.name,
     description: product.description,
-    short_description: product.description.substring(0, 200),
+    short_description: product.shortDescription || product.description.substring(0, 200),
     regular_price: product.originalPrice ? String(product.originalPrice) : String(product.price),
     sale_price: product.originalPrice ? String(product.price) : "",
-    sku: product.sku,
     manage_stock: true,
     stock_status: product.inStock ? "instock" : "outofstock",
     categories: [{ name: product.category }],
     tags: product.tags.map((t) => ({ name: t })),
   };
+  if (product.sku) body.sku = product.sku;
 
   const res = await fetch(wcUrl(`products/${wcProductId}`), {
     method: "PUT",
@@ -243,13 +272,14 @@ export async function getSyncPreview(): Promise<ProductSyncPreview[]> {
   const previews: ProductSyncPreview[] = [];
 
   for (const product of allProducts) {
-    if (!product.sku) continue;
+    if (!product.sku && !product.wcProductId) continue;
 
     const changes: string[] = [];
     let syncStatus: SyncStatus;
+    const productLabel = product.sku || `WC#${product.wcProductId}`;
 
     if (!product.wcProductId) {
-      const lookup = await lookupWcProductBySku(product.sku);
+      const lookup = await lookupWcProduct(product);
 
       if (lookup.error) {
         syncStatus = "NEW";
@@ -270,7 +300,7 @@ export async function getSyncPreview(): Promise<ProductSyncPreview[]> {
       const currentHash = computeImageHash(product.image);
       const imageChanged = currentHash !== null && currentHash !== product.imageHash;
 
-      const lookup = await lookupWcProductBySku(product.sku);
+      const lookup = await lookupWcProduct(product);
 
       if (lookup.error) {
         syncStatus = "UPDATE";
@@ -316,23 +346,25 @@ export async function syncProducts(dryRun: boolean = false): Promise<{ results: 
   await addLog(null, null, "SYNC_START", "info", `Sync started (dry_run=${dryRun}), ${allProducts.length} products`);
 
   for (const product of allProducts) {
-    if (!product.sku) {
-      results.push({ sku: "N/A", status: "SKIPPED", message: `Product #${product.id} has no SKU` });
-      await addLog(product.id, null, "SKIP", "warning", "Product has no SKU");
+    const productLabel = product.sku || (product.wcProductId ? `WC#${product.wcProductId}` : null);
+
+    if (!product.sku && !product.wcProductId) {
+      results.push({ sku: "N/A", status: "SKIPPED", message: `Product #${product.id} "${product.name}" has no SKU and no WC ID` });
+      await addLog(product.id, null, "SKIP", "warning", "Product has no SKU and no WC ID");
       totalSkipped++;
       continue;
     }
 
     try {
-      const lookup = await lookupWcProductBySku(product.sku);
+      const lookup = await lookupWcProduct(product);
 
       if (lookup.error) {
-        throw new Error(`WC API error for SKU ${product.sku}: ${lookup.error}`);
+        throw new Error(`WC API error for ${productLabel}: ${lookup.error}`);
       }
 
       if (!lookup.found) {
         if (dryRun) {
-          results.push({ sku: product.sku, status: "DRY_NEW", message: `Would create product "${product.name}"` });
+          results.push({ sku: productLabel!, status: "DRY_NEW", message: `Would create product "${product.name}"` });
           await addLog(product.id, product.sku, "DRY_CREATE", "info", `Would create product "${product.name}"`);
           totalNew++;
           continue;
@@ -348,7 +380,7 @@ export async function syncProducts(dryRun: boolean = false): Promise<{ results: 
         if (product.image) {
           try {
             const ext = path.extname(product.image) || ".png";
-            const filename = `${product.sku}${ext}`;
+            const filename = `${product.sku || `product-${product.id}`}${ext}`;
             const mediaResult = await uploadWpMedia(product.image, filename);
             mediaId = mediaResult.id;
             await setProductImage(wcProductId, mediaId);
@@ -368,7 +400,7 @@ export async function syncProducts(dryRun: boolean = false): Promise<{ results: 
         }).where(eq(products.id, product.id));
 
         const msg = `Created WC product #${wcProductId}${imageError ? ` (image error: ${imageError})` : ""}`;
-        results.push({ sku: product.sku, status: imageError ? "CREATED_WITH_WARNINGS" : "CREATED", message: msg });
+        results.push({ sku: productLabel!, status: imageError ? "CREATED_WITH_WARNINGS" : "CREATED", message: msg });
         totalNew++;
       } else {
         const wcProduct = lookup.product;
@@ -382,7 +414,7 @@ export async function syncProducts(dryRun: boolean = false): Promise<{ results: 
         const needsIdLink = product.wcProductId !== wcProductId;
 
         if (diffs.length === 0 && !needsIdLink) {
-          results.push({ sku: product.sku, status: "OK", message: `Product is up to date (WC #${wcProductId})` });
+          results.push({ sku: productLabel!, status: "OK", message: `Product is up to date (WC #${wcProductId})` });
           await addLog(product.id, product.sku, "OK", "info", `No changes needed for WC #${wcProductId}`);
           totalSkipped++;
           continue;
@@ -390,7 +422,7 @@ export async function syncProducts(dryRun: boolean = false): Promise<{ results: 
 
         if (dryRun) {
           const changeDesc = diffs.length > 0 ? diffs.join(", ") : "Link WC ID";
-          results.push({ sku: product.sku, status: "DRY_UPDATE", message: `Would update "${product.name}" (WC #${wcProductId}): ${changeDesc}` });
+          results.push({ sku: productLabel!, status: "DRY_UPDATE", message: `Would update "${product.name}" (WC #${wcProductId}): ${changeDesc}` });
           await addLog(product.id, product.sku, "DRY_UPDATE", "info", `Would update: ${changeDesc}`);
           totalUpdated++;
           continue;
@@ -406,7 +438,7 @@ export async function syncProducts(dryRun: boolean = false): Promise<{ results: 
         if (imageChanged && product.image) {
           try {
             const ext = path.extname(product.image) || ".png";
-            const filename = `${product.sku}${ext}`;
+            const filename = `${product.sku || `product-${product.id}`}${ext}`;
 
             if (product.wcImageMediaId) {
               const mediaResult = await replaceWpMedia(product.wcImageMediaId, product.image, filename);
@@ -431,12 +463,12 @@ export async function syncProducts(dryRun: boolean = false): Promise<{ results: 
           lastSyncedAt: new Date(),
         }).where(eq(products.id, product.id));
 
-        results.push({ sku: product.sku, status: "UPDATED", message: `Updated WC product #${wcProductId}` });
+        results.push({ sku: productLabel!, status: "UPDATED", message: `Updated WC product #${wcProductId}` });
         totalUpdated++;
       }
     } catch (err: any) {
       totalErrors++;
-      results.push({ sku: product.sku, status: "ERROR", message: err.message });
+      results.push({ sku: productLabel!, status: "ERROR", message: err.message });
       await addLog(product.id, product.sku, "ERROR", "error", err.message);
     }
   }
