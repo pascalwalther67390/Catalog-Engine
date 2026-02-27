@@ -126,23 +126,25 @@ function computeDiffs(product: Product, wcProduct: any): string[] {
 
   if (wcProduct.name !== product.name) diffs.push(`Name: "${wcProduct.name}" → "${product.name}"`);
 
-  const isVariable = wcProduct.type === "variable" || wcProduct.type === "grouped";
+  const wcRegularPrice = wcProduct.regular_price || "";
+  const localRegularPrice = product.originalPrice ? String(product.originalPrice) : String(product.price);
+  if (wcRegularPrice && parseFloat(wcRegularPrice) !== parseFloat(localRegularPrice)) diffs.push(`Regular price: ${wcRegularPrice} → ${localRegularPrice}`);
 
-  if (!isVariable) {
-    const wcRegularPrice = wcProduct.regular_price || "";
-    const localRegularPrice = product.originalPrice ? String(product.originalPrice) : String(product.price);
-    if (wcRegularPrice && parseFloat(wcRegularPrice) !== parseFloat(localRegularPrice)) diffs.push(`Regular price: ${wcRegularPrice} → ${localRegularPrice}`);
+  const wcSalePrice = wcProduct.sale_price || "";
+  const localSalePrice = product.originalPrice ? String(product.price) : "";
+  const wcSaleNum = wcSalePrice ? parseFloat(wcSalePrice) : 0;
+  const localSaleNum = localSalePrice ? parseFloat(localSalePrice) : 0;
+  if (wcSaleNum !== localSaleNum) diffs.push(`Sale price: "${wcSalePrice}" → "${localSalePrice}"`);
 
-    const wcSalePrice = wcProduct.sale_price || "";
-    const localSalePrice = product.originalPrice ? String(product.price) : "";
-    const wcSaleNum = wcSalePrice ? parseFloat(wcSalePrice) : 0;
-    const localSaleNum = localSalePrice ? parseFloat(localSalePrice) : 0;
-    if (wcSaleNum !== localSaleNum) diffs.push(`Sale price: "${wcSalePrice}" → "${localSalePrice}"`);
+  if (product.wcDescription) {
+    const storedWcDescPlain = stripHtml(product.wcDescription);
+    const localDescPlain = stripHtml(product.description || "");
+    if (storedWcDescPlain !== localDescPlain) diffs.push("Description changed");
+  } else {
+    const wcDescPlain = stripHtml(wcProduct.description || "");
+    const localDescPlain = stripHtml(product.description || "");
+    if (wcDescPlain !== localDescPlain) diffs.push("Description changed");
   }
-
-  const wcDescPlain = stripHtml(wcProduct.description || "");
-  const localDescPlain = stripHtml(product.description || "");
-  if (wcDescPlain !== localDescPlain) diffs.push("Description changed");
 
   const wcStock = wcProduct.stock_status === "instock";
   if (wcStock !== product.inStock) diffs.push(`Stock: ${wcStock ? "in stock" : "out of stock"} → ${product.inStock ? "in stock" : "out of stock"}`);
@@ -180,22 +182,18 @@ async function createWcProduct(product: Product): Promise<any> {
   return res.json();
 }
 
-async function updateWcProduct(wcProductId: number, product: Product, options: { skipDescription?: boolean; skipPrices?: boolean } = {}): Promise<any> {
+async function updateWcProduct(wcProductId: number, product: Product): Promise<any> {
   const body: any = {
     name: product.name,
+    description: product.description,
+    short_description: product.shortDescription || product.description.substring(0, 200),
+    regular_price: product.originalPrice ? String(product.originalPrice) : String(product.price),
+    sale_price: product.originalPrice ? String(product.price) : "",
     manage_stock: true,
     stock_status: product.inStock ? "instock" : "outofstock",
     categories: [{ name: product.category }],
     tags: product.tags.map((t) => ({ name: t })),
   };
-  if (!options.skipPrices) {
-    body.regular_price = product.originalPrice ? String(product.originalPrice) : String(product.price);
-    body.sale_price = product.originalPrice ? String(product.price) : "";
-  }
-  if (!options.skipDescription) {
-    body.description = product.description;
-    body.short_description = product.shortDescription || product.description.substring(0, 200);
-  }
   if (product.sku) body.sku = product.sku;
 
   const res = await fetch(wcUrl(`products/${wcProductId}`), {
@@ -445,12 +443,7 @@ export async function syncProducts(dryRun: boolean = false): Promise<{ results: 
         }
 
         if (diffs.filter(d => d !== "Image changed").length > 0) {
-          const isImportedProduct = !product.sku && !!product.wcProductId;
-          const isVariable = product.productType === "variable" || product.productType === "grouped";
-          await updateWcProduct(wcProductId, product, {
-            skipDescription: isImportedProduct,
-            skipPrices: isVariable,
-          });
+          await updateWcProduct(wcProductId, product);
           await addLog(product.id, product.sku, "UPDATE", "success", `Updated WC product #${wcProductId}`);
         }
 
@@ -758,6 +751,8 @@ export async function importProducts(dryRun: boolean = false): Promise<{ results
           defaultAttributes: (wcp.default_attributes || []).map((a: any) => ({ id: a.id, name: a.name, option: a.option })),
           variations: wcp.variations || [],
           galleryImages: (wcp.images || []).slice(1).map((img: any) => ({ id: img.id, src: img.src, name: img.name || "", alt: img.alt || "" })),
+          wcDescription: wcp.description || null,
+          wcShortDescription: wcp.short_description || null,
         });
 
         await addLog(created.id, sku || null, "IMPORT_CREATE", "success", `Imported "${wcp.name}" as local #${created.id}`);
@@ -833,6 +828,8 @@ export async function importProducts(dryRun: boolean = false): Promise<{ results
           defaultAttributes: (wcp.default_attributes || []).map((a: any) => ({ id: a.id, name: a.name, option: a.option })),
           variations: wcp.variations || localProduct.variations,
           galleryImages: (wcp.images || []).slice(1).map((img: any) => ({ id: img.id, src: img.src, name: img.name || "", alt: img.alt || "" })),
+          wcDescription: wcp.description || localProduct.wcDescription,
+          wcShortDescription: wcp.short_description || localProduct.wcShortDescription,
         };
 
         const fileId = sku || `wc-${wcp.id}`;

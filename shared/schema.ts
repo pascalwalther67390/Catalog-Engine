@@ -57,6 +57,8 @@ export const products = pgTable("products", {
   defaultAttributes: jsonb("default_attributes").default(sql`'[]'::jsonb`),
   variations: integer("variations").array().default(sql`'{}'::int[]`),
   galleryImages: jsonb("gallery_images").default(sql`'[]'::jsonb`),
+  wcDescription: text("wc_description"),
+  wcShortDescription: text("wc_short_description"),
 });
 
 export const insertProductSchema = createInsertSchema(products).omit({
