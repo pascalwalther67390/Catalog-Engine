@@ -36,13 +36,13 @@ A full-stack e-commerce catalog application featuring smart search, dynamic filt
 - `server/storage.ts` - Storage interface and DatabaseStorage implementation with filtering/search/update
 - `server/routes.ts` - API routes for products, categories, brands, search, recommendations, and sync
 - `server/seed.ts` - Database seeding with 10 product entries (includes SKUs)
-- `server/woocommerce.ts` - WooCommerce sync service (preview, sync, media upload/replace, logging)
+- `server/woocommerce.ts` - WooCommerce sync service (export preview/run, import preview/run, media upload/replace, image download, logging)
 
 ### Client
 - `client/src/App.tsx` - Root component with routing and providers
 - `client/src/pages/home.tsx` - Main catalog page with filters, sort, and product grid
 - `client/src/pages/product-detail.tsx` - Individual product page with recommendations
-- `client/src/pages/sync.tsx` - Admin WooCommerce sync page with preview, dry-run, sync, logs
+- `client/src/pages/sync.tsx` - Admin WooCommerce sync page with Import/Export modes, preview, dry-run, sync, logs
 - `client/src/components/header.tsx` - Site header with search bar, sync nav, and theme toggle
 - `client/src/components/product-card.tsx` - Product card component
 - `client/src/components/product-filters.tsx` - Filter sidebar component
@@ -66,8 +66,10 @@ A full-stack e-commerce catalog application featuring smart search, dynamic filt
 - `GET /api/categories` - All categories
 - `GET /api/brands` - All brands
 - `GET /api/sync/config` - Check WooCommerce configuration status
-- `GET /api/sync/preview` - Preview sync differences (NEW/UPDATE/OK)
-- `POST /api/sync/run` - Execute sync (body: { dryRun: boolean })
+- `GET /api/sync/preview` - Preview export differences (NEW/UPDATE/OK)
+- `POST /api/sync/run` - Execute export sync (body: { dryRun: boolean })
+- `GET /api/sync/import/preview` - Preview import differences from WooCommerce
+- `POST /api/sync/import/run` - Execute import from WooCommerce (body: { dryRun: boolean })
 - `GET /api/sync/logs` - Fetch sync operation logs
 
 ## Environment Variables

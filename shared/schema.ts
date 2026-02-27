@@ -57,6 +57,25 @@ export interface ProductSyncPreview {
   changes: string[];
 }
 
+export interface ImportSyncPreview {
+  wcProduct: {
+    id: number;
+    name: string;
+    sku: string;
+    price: string;
+    regular_price: string;
+    sale_price: string;
+    description: string;
+    stock_status: string;
+    categories: Array<{ name: string }>;
+    tags: Array<{ name: string }>;
+    images: Array<{ id: number; src: string }>;
+  };
+  localProduct: Product | null;
+  syncStatus: SyncStatus;
+  changes: string[];
+}
+
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   username: text("username").notNull().unique(),

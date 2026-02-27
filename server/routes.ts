@@ -2,7 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import type { ProductFilters } from "./storage";
-import { getSyncPreview, syncProducts, getSyncLogs, checkConfig } from "./woocommerce";
+import { getSyncPreview, syncProducts, getImportPreview, importProducts, getSyncLogs, checkConfig } from "./woocommerce";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -137,6 +137,33 @@ export async function registerRoutes(
       res.json(result);
     } catch (error: any) {
       res.status(500).json({ message: `Sync failed: ${error.message}` });
+    }
+  });
+
+  app.get("/api/sync/import/preview", async (_req, res) => {
+    try {
+      const config = checkConfig();
+      if (!config.configured) {
+        return res.status(400).json({ message: `Missing configuration: ${config.missing.join(", ")}` });
+      }
+      const preview = await getImportPreview();
+      res.json(preview);
+    } catch (error: any) {
+      res.status(500).json({ message: `Import preview failed: ${error.message}` });
+    }
+  });
+
+  app.post("/api/sync/import/run", async (req, res) => {
+    try {
+      const config = checkConfig();
+      if (!config.configured) {
+        return res.status(400).json({ message: `Missing configuration: ${config.missing.join(", ")}` });
+      }
+      const dryRun = req.body.dryRun === true;
+      const result = await importProducts(dryRun);
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ message: `Import failed: ${error.message}` });
     }
   });
 

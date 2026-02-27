@@ -1,6 +1,7 @@
 import { db } from "./db";
-import { products, syncLogs, type Product, type ProductSyncPreview, type SyncStatus } from "@shared/schema";
+import { products, syncLogs, type Product, type ProductSyncPreview, type ImportSyncPreview, type SyncStatus } from "@shared/schema";
 import { eq, desc } from "drizzle-orm";
+import { storage } from "./storage";
 import * as fs from "fs";
 import * as path from "path";
 import * as crypto from "crypto";
@@ -431,6 +432,265 @@ export async function syncProducts(dryRun: boolean = false): Promise<{ results: 
   }
 
   await addLog(null, null, "SYNC_END", "info", `Sync completed: ${totalNew} new, ${totalUpdated} updated, ${totalSkipped} skipped, ${totalErrors} errors`);
+
+  return { results, totalNew, totalUpdated, totalSkipped, totalErrors };
+}
+
+async function fetchAllWcProducts(): Promise<any[]> {
+  const allProducts: any[] = [];
+  let page = 1;
+  const perPage = 100;
+
+  while (true) {
+    const res = await fetch(wcUrl(`products?page=${page}&per_page=${perPage}&status=publish`), {
+      headers: { Authorization: wcAuth() },
+    });
+
+    if (res.status === 401 || res.status === 403) {
+      throw new Error(`WC authentication failed (${res.status})`);
+    }
+    if (!res.ok) {
+      throw new Error(`WC API error fetching products (${res.status})`);
+    }
+
+    const data = await res.json();
+    if (!Array.isArray(data) || data.length === 0) break;
+
+    allProducts.push(...data);
+    if (data.length < perPage) break;
+    page++;
+  }
+
+  return allProducts;
+}
+
+function computeImportDiffs(wcProduct: any, localProduct: Product): string[] {
+  const diffs: string[] = [];
+
+  if (wcProduct.name !== localProduct.name) diffs.push(`Name: "${localProduct.name}" → "${wcProduct.name}"`);
+
+  const wcPrice = wcProduct.sale_price || wcProduct.regular_price || wcProduct.price || "0";
+  if (wcPrice !== String(localProduct.price)) diffs.push(`Price: ${localProduct.price} → ${wcPrice}`);
+
+  const wcOriginalPrice = wcProduct.sale_price ? wcProduct.regular_price : null;
+  const localOriginal = localProduct.originalPrice ? String(localProduct.originalPrice) : null;
+  if (wcOriginalPrice !== localOriginal) diffs.push(`Original price: ${localOriginal || "none"} → ${wcOriginalPrice || "none"}`);
+
+  if (wcProduct.description !== localProduct.description) diffs.push("Description changed");
+
+  const wcInStock = wcProduct.stock_status === "instock";
+  if (wcInStock !== localProduct.inStock) diffs.push(`Stock: ${localProduct.inStock ? "in stock" : "out of stock"} → ${wcInStock ? "in stock" : "out of stock"}`);
+
+  const wcCategory = wcProduct.categories?.[0]?.name || "";
+  if (wcCategory && wcCategory !== localProduct.category) diffs.push(`Category: "${localProduct.category}" → "${wcCategory}"`);
+
+  const wcImageSrc = wcProduct.images?.[0]?.src || "";
+  const hasNewImage = wcImageSrc && wcImageSrc !== localProduct.image;
+  if (hasNewImage) diffs.push("Product image changed");
+
+  return diffs;
+}
+
+async function downloadImage(url: string, sku: string): Promise<string> {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Failed to download image from ${url}`);
+
+  const buffer = Buffer.from(await res.arrayBuffer());
+  const ext = url.match(/\.(jpg|jpeg|png|gif|webp)/i)?.[0] || ".jpg";
+  const filename = `${sku.replace(/[^a-zA-Z0-9-_]/g, "_")}${ext}`;
+  const dir = path.resolve(process.cwd(), "client/public/images");
+
+  if (!fs.existsSync(dir)) {
+    fs.mkdirSync(dir, { recursive: true });
+  }
+
+  const filePath = path.join(dir, filename);
+  fs.writeFileSync(filePath, buffer);
+
+  return `/images/${filename}`;
+}
+
+export async function getImportPreview(): Promise<ImportSyncPreview[]> {
+  const wcProducts = await fetchAllWcProducts();
+  const previews: ImportSyncPreview[] = [];
+
+  for (const wcp of wcProducts) {
+    const sku = wcp.sku;
+    if (!sku) continue;
+
+    const localProduct = await storage.getProductBySku(sku);
+    const changes: string[] = [];
+    let syncStatus: SyncStatus;
+
+    const wcData = {
+      id: wcp.id,
+      name: wcp.name,
+      sku: wcp.sku,
+      price: wcp.price,
+      regular_price: wcp.regular_price,
+      sale_price: wcp.sale_price,
+      description: wcp.description,
+      stock_status: wcp.stock_status,
+      categories: wcp.categories || [],
+      tags: wcp.tags || [],
+      images: (wcp.images || []).map((img: any) => ({ id: img.id, src: img.src })),
+    };
+
+    if (!localProduct) {
+      syncStatus = "NEW";
+      changes.push("Product will be created in local catalog");
+      if (wcp.images?.length > 0) {
+        changes.push("Image will be downloaded from WooCommerce");
+      }
+    } else {
+      const diffs = computeImportDiffs(wcp, localProduct);
+
+      if (diffs.length > 0) {
+        syncStatus = "UPDATE";
+        changes.push(...diffs);
+      } else {
+        syncStatus = "OK";
+        changes.push("Product is up to date");
+      }
+    }
+
+    previews.push({ wcProduct: wcData, localProduct, syncStatus, changes });
+  }
+
+  return previews;
+}
+
+export async function importProducts(dryRun: boolean = false): Promise<{ results: Array<{ sku: string; status: string; message: string }>; totalNew: number; totalUpdated: number; totalSkipped: number; totalErrors: number }> {
+  const wcProducts = await fetchAllWcProducts();
+  const results: Array<{ sku: string; status: string; message: string }> = [];
+  let totalNew = 0;
+  let totalUpdated = 0;
+  let totalSkipped = 0;
+  let totalErrors = 0;
+
+  await addLog(null, null, "IMPORT_START", "info", `Import started (dry_run=${dryRun}), ${wcProducts.length} WC products`);
+
+  for (const wcp of wcProducts) {
+    const sku = wcp.sku;
+    if (!sku) {
+      results.push({ sku: "N/A", status: "SKIPPED", message: `WC product #${wcp.id} "${wcp.name}" has no SKU` });
+      totalSkipped++;
+      continue;
+    }
+
+    try {
+      const localProduct = await storage.getProductBySku(sku);
+
+      if (!localProduct) {
+        if (dryRun) {
+          results.push({ sku, status: "DRY_NEW", message: `Would import "${wcp.name}" from WC #${wcp.id}` });
+          await addLog(null, sku, "DRY_IMPORT_CREATE", "info", `Would import "${wcp.name}"`);
+          totalNew++;
+          continue;
+        }
+
+        let imagePath = "";
+        let mediaId: number | null = null;
+        if (wcp.images?.length > 0) {
+          try {
+            imagePath = await downloadImage(wcp.images[0].src, sku);
+            mediaId = wcp.images[0].id;
+          } catch (imgErr: any) {
+            await addLog(null, sku, "IMPORT_IMAGE", "error", `Image download failed: ${imgErr.message}`);
+          }
+        }
+
+        const wcPrice = wcp.sale_price || wcp.regular_price || wcp.price || "0";
+        const wcOriginalPrice = wcp.sale_price ? wcp.regular_price : null;
+        const category = wcp.categories?.[0]?.name || "Uncategorized";
+        const brand = wcp.tags?.find((t: any) => t.name)?.name || "Unknown";
+        const tags = (wcp.tags || []).map((t: any) => t.name);
+
+        const imageHash = computeImageHash(imagePath || null);
+
+        const created = await storage.createProduct({
+          name: wcp.name,
+          description: wcp.description || "",
+          price: wcPrice,
+          originalPrice: wcOriginalPrice,
+          category,
+          brand,
+          rating: "0",
+          reviewCount: 0,
+          image: imagePath,
+          tags,
+          inStock: wcp.stock_status === "instock",
+          featured: wcp.featured || false,
+          sku,
+          wcProductId: wcp.id,
+          wcImageMediaId: mediaId,
+          imageHash,
+          lastSyncedAt: new Date(),
+        });
+
+        await addLog(created.id, sku, "IMPORT_CREATE", "success", `Imported "${wcp.name}" as local #${created.id}`);
+        results.push({ sku, status: "CREATED", message: `Imported "${wcp.name}" from WC #${wcp.id}` });
+        totalNew++;
+      } else {
+        const diffs = computeImportDiffs(wcp, localProduct);
+
+        if (diffs.length === 0) {
+          results.push({ sku, status: "OK", message: `"${wcp.name}" is up to date` });
+          await addLog(localProduct.id, sku, "IMPORT_OK", "info", `No changes needed`);
+          totalSkipped++;
+          continue;
+        }
+
+        if (dryRun) {
+          results.push({ sku, status: "DRY_UPDATE", message: `Would update "${wcp.name}": ${diffs.join(", ")}` });
+          await addLog(localProduct.id, sku, "DRY_IMPORT_UPDATE", "info", `Would update: ${diffs.join(", ")}`);
+          totalUpdated++;
+          continue;
+        }
+
+        const wcPrice = wcp.sale_price || wcp.regular_price || wcp.price || "0";
+        const wcOriginalPrice = wcp.sale_price ? wcp.regular_price : null;
+        const category = wcp.categories?.[0]?.name || localProduct.category;
+        const tags = (wcp.tags || []).map((t: any) => t.name);
+
+        const updateData: any = {
+          name: wcp.name,
+          description: wcp.description || localProduct.description,
+          price: wcPrice,
+          originalPrice: wcOriginalPrice,
+          category,
+          tags: tags.length > 0 ? tags : localProduct.tags,
+          inStock: wcp.stock_status === "instock",
+          wcProductId: wcp.id,
+          lastSyncedAt: new Date(),
+        };
+
+        const wcImageSrc = wcp.images?.[0]?.src || "";
+        const hasNewImage = wcImageSrc && wcImageSrc !== localProduct.image;
+        if (hasNewImage) {
+          try {
+            const newImagePath = await downloadImage(wcImageSrc, sku);
+            updateData.image = newImagePath;
+            updateData.wcImageMediaId = wcp.images[0].id;
+            updateData.imageHash = computeImageHash(newImagePath);
+          } catch (imgErr: any) {
+            await addLog(localProduct.id, sku, "IMPORT_IMAGE", "error", `Image download failed: ${imgErr.message}`);
+          }
+        }
+
+        await storage.updateProduct(localProduct.id, updateData);
+        await addLog(localProduct.id, sku, "IMPORT_UPDATE", "success", `Updated from WC #${wcp.id}: ${diffs.join(", ")}`);
+        results.push({ sku, status: "UPDATED", message: `Updated "${wcp.name}" from WC #${wcp.id}` });
+        totalUpdated++;
+      }
+    } catch (err: any) {
+      totalErrors++;
+      results.push({ sku, status: "ERROR", message: err.message });
+      await addLog(null, sku, "IMPORT_ERROR", "error", err.message);
+    }
+  }
+
+  await addLog(null, null, "IMPORT_END", "info", `Import completed: ${totalNew} new, ${totalUpdated} updated, ${totalSkipped} skipped, ${totalErrors} errors`);
 
   return { results, totalNew, totalUpdated, totalSkipped, totalErrors };
 }
