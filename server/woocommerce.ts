@@ -14,19 +14,15 @@ const getConfig = () => ({
   wpAppPassword: process.env.WP_APP_PASSWORD || "",
 });
 
-function wcAuth(): string {
-  const { wcConsumerKey, wcConsumerSecret } = getConfig();
-  return "Basic " + Buffer.from(`${wcConsumerKey}:${wcConsumerSecret}`).toString("base64");
-}
-
 function wpAuth(): string {
   const { wpUser, wpAppPassword } = getConfig();
   return "Basic " + Buffer.from(`${wpUser}:${wpAppPassword}`).toString("base64");
 }
 
 function wcUrl(endpoint: string): string {
-  const { wpBaseUrl } = getConfig();
-  return `${wpBaseUrl}/wp-json/wc/v3/${endpoint}`;
+  const { wpBaseUrl, wcConsumerKey, wcConsumerSecret } = getConfig();
+  const separator = endpoint.includes("?") ? "&" : "?";
+  return `${wpBaseUrl}/wp-json/wc/v3/${endpoint}${separator}consumer_key=${encodeURIComponent(wcConsumerKey)}&consumer_secret=${encodeURIComponent(wcConsumerSecret)}`;
 }
 
 function wpUrl(endpoint: string): string {
@@ -59,9 +55,7 @@ function computeImageHash(filePath: string | null): string | null {
 
 async function lookupWcProductBySku(sku: string): Promise<{ found: boolean; product: any | null; error?: string }> {
   try {
-    const res = await fetch(wcUrl(`products?sku=${encodeURIComponent(sku)}`), {
-      headers: { Authorization: wcAuth() },
-    });
+    const res = await fetch(wcUrl(`products?sku=${encodeURIComponent(sku)}`));
     if (res.status === 401 || res.status === 403) {
       return { found: false, product: null, error: `Authentication failed (${res.status})` };
     }
@@ -113,7 +107,6 @@ async function createWcProduct(product: Product): Promise<any> {
   const res = await fetch(wcUrl("products"), {
     method: "POST",
     headers: {
-      Authorization: wcAuth(),
       "Content-Type": "application/json",
     },
     body: JSON.stringify(body),
@@ -144,7 +137,6 @@ async function updateWcProduct(wcProductId: number, product: Product): Promise<a
   const res = await fetch(wcUrl(`products/${wcProductId}`), {
     method: "PUT",
     headers: {
-      Authorization: wcAuth(),
       "Content-Type": "application/json",
     },
     body: JSON.stringify(body),
@@ -216,7 +208,6 @@ async function setProductImage(wcProductId: number, mediaId: number): Promise<vo
   const res = await fetch(wcUrl(`products/${wcProductId}`), {
     method: "PUT",
     headers: {
-      Authorization: wcAuth(),
       "Content-Type": "application/json",
     },
     body: JSON.stringify({ images: [{ id: mediaId }] }),
@@ -442,9 +433,7 @@ async function fetchAllWcProducts(): Promise<any[]> {
   const perPage = 100;
 
   while (true) {
-    const res = await fetch(wcUrl(`products?page=${page}&per_page=${perPage}&status=publish`), {
-      headers: { Authorization: wcAuth() },
-    });
+    const res = await fetch(wcUrl(`products?page=${page}&per_page=${perPage}&status=publish`));
 
     if (res.status === 401 || res.status === 403) {
       throw new Error(`WC authentication failed (${res.status})`);
