@@ -37,3 +37,8 @@ author = "agent"
 task = "shell.exec"
 args = "npm run dev"
 waitForPort = 5000
+
+[userenv]
+
+[userenv.shared]
+WC_CONSUMER_KEY = "ck_8bbae4c320b08fd7cccd758ffae52824b0ba138a"

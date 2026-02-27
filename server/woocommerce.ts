@@ -21,13 +21,15 @@ function wpAuth(): string {
 
 function wcUrl(endpoint: string): string {
   const { wpBaseUrl, wcConsumerKey, wcConsumerSecret } = getConfig();
+  const base = wpBaseUrl.replace(/\/+$/, "");
   const separator = endpoint.includes("?") ? "&" : "?";
-  return `${wpBaseUrl}/wp-json/wc/v3/${endpoint}${separator}consumer_key=${encodeURIComponent(wcConsumerKey)}&consumer_secret=${encodeURIComponent(wcConsumerSecret)}`;
+  return `${base}/wp-json/wc/v3/${endpoint}${separator}consumer_key=${encodeURIComponent(wcConsumerKey)}&consumer_secret=${encodeURIComponent(wcConsumerSecret)}`;
 }
 
 function wpUrl(endpoint: string): string {
   const { wpBaseUrl } = getConfig();
-  return `${wpBaseUrl}/wp-json/wp/v2/${endpoint}`;
+  const base = wpBaseUrl.replace(/\/+$/, "");
+  return `${base}/wp-json/wp/v2/${endpoint}`;
 }
 
 async function addLog(productId: number | null, sku: string | null, operation: string, status: string, message: string, details?: string) {
