@@ -82,9 +82,23 @@ A full-stack e-commerce catalog application featuring smart search, dynamic filt
 
 ## Database Schema
 ### products table
-- id, name, description, price, originalPrice, category, brand, rating, reviewCount
-- image, tags, inStock, featured
-- sku (unique), wcProductId, wcImageMediaId, imageHash, lastSyncedAt
+Core fields:
+- id, name, description, short_description, price, original_price, category, brand
+- rating, review_count, image, tags[], in_stock, featured
+- sku (unique), wc_product_id, wc_image_media_id, image_hash, last_synced_at
+
+WooCommerce extended fields:
+- slug, permalink, product_type (simple/variable/grouped), status (publish/draft)
+- catalog_visibility (visible/hidden/search/catalog)
+- weight, dimension_length, dimension_width, dimension_height
+- total_sales, manage_stock, stock_quantity, backorders
+- sold_individually, purchasable, on_sale, virtual, downloadable
+- tax_status, tax_class, shipping_class, purchase_note
+- menu_order, parent_id
+- wc_date_created, wc_date_modified
+- related_ids[], upsell_ids[], cross_sell_ids[]
+- wc_categories (jsonb), attributes (jsonb), default_attributes (jsonb)
+- variations[], gallery_images (jsonb)
 
 ### sync_logs table
 - id, productId, sku, operation, status, message, details, createdAt
