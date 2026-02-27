@@ -117,6 +117,10 @@ async function lookupWcProduct(product: Product): Promise<{ found: boolean; prod
   return { found: false, product: null };
 }
 
+function stripHtml(html: string): string {
+  return sanitizeHtml(html, { allowedTags: [], allowedAttributes: {} }).replace(/\s+/g, " ").trim();
+}
+
 function computeDiffs(product: Product, wcProduct: any): string[] {
   const diffs: string[] = [];
 
@@ -130,7 +134,9 @@ function computeDiffs(product: Product, wcProduct: any): string[] {
   const localSalePrice = product.originalPrice ? String(product.price) : "";
   if (wcSalePrice !== localSalePrice) diffs.push(`Sale price: "${wcSalePrice}" → "${localSalePrice}"`);
 
-  if (wcProduct.description !== product.description) diffs.push("Description changed");
+  const wcDescPlain = stripHtml(wcProduct.description || "");
+  const localDescPlain = stripHtml(product.description || "");
+  if (wcDescPlain !== localDescPlain) diffs.push("Description changed");
 
   const wcStock = wcProduct.stock_status === "instock";
   if (wcStock !== product.inStock) diffs.push(`Stock: ${wcStock ? "in stock" : "out of stock"} → ${product.inStock ? "in stock" : "out of stock"}`);
@@ -168,11 +174,9 @@ async function createWcProduct(product: Product): Promise<any> {
   return res.json();
 }
 
-async function updateWcProduct(wcProductId: number, product: Product): Promise<any> {
+async function updateWcProduct(wcProductId: number, product: Product, skipDescription: boolean = false): Promise<any> {
   const body: any = {
     name: product.name,
-    description: product.description,
-    short_description: product.shortDescription || product.description.substring(0, 200),
     regular_price: product.originalPrice ? String(product.originalPrice) : String(product.price),
     sale_price: product.originalPrice ? String(product.price) : "",
     manage_stock: true,
@@ -180,6 +184,10 @@ async function updateWcProduct(wcProductId: number, product: Product): Promise<a
     categories: [{ name: product.category }],
     tags: product.tags.map((t) => ({ name: t })),
   };
+  if (!skipDescription) {
+    body.description = product.description;
+    body.short_description = product.shortDescription || product.description.substring(0, 200);
+  }
   if (product.sku) body.sku = product.sku;
 
   const res = await fetch(wcUrl(`products/${wcProductId}`), {
@@ -429,7 +437,8 @@ export async function syncProducts(dryRun: boolean = false): Promise<{ results: 
         }
 
         if (diffs.filter(d => d !== "Image changed").length > 0) {
-          await updateWcProduct(wcProductId, product);
+          const isImportedProduct = !product.sku && !!product.wcProductId;
+          await updateWcProduct(wcProductId, product, isImportedProduct);
           await addLog(product.id, product.sku, "UPDATE", "success", `Updated WC product #${wcProductId}`);
         }
 
