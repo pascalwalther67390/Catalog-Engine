@@ -17,6 +17,11 @@ export const products = pgTable("products", {
   tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
   inStock: boolean("in_stock").notNull().default(true),
   featured: boolean("featured").notNull().default(false),
+  sku: text("sku").unique(),
+  wcProductId: integer("wc_product_id"),
+  wcImageMediaId: integer("wc_image_media_id"),
+  imageHash: text("image_hash"),
+  lastSyncedAt: timestamp("last_synced_at"),
 });
 
 export const insertProductSchema = createInsertSchema(products).omit({
@@ -25,6 +30,32 @@ export const insertProductSchema = createInsertSchema(products).omit({
 
 export type InsertProduct = z.infer<typeof insertProductSchema>;
 export type Product = typeof products.$inferSelect;
+
+export const syncLogs = pgTable("sync_logs", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  productId: integer("product_id"),
+  sku: text("sku"),
+  operation: text("operation").notNull(),
+  status: text("status").notNull(),
+  message: text("message").notNull(),
+  details: text("details"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertSyncLogSchema = createInsertSchema(syncLogs).omit({
+  id: true,
+});
+
+export type InsertSyncLog = z.infer<typeof insertSyncLogSchema>;
+export type SyncLog = typeof syncLogs.$inferSelect;
+
+export type SyncStatus = "NEW" | "UPDATE" | "DELETE" | "OK";
+
+export interface ProductSyncPreview {
+  product: Product;
+  syncStatus: SyncStatus;
+  changes: string[];
+}
 
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),

@@ -1,9 +1,8 @@
 import { useState, useEffect, useRef } from "react";
 import { Link, useLocation } from "wouter";
-import { Search, Sun, Moon, ShoppingBag, X } from "lucide-react";
+import { Search, Sun, Moon, ShoppingBag, X, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import { useTheme } from "@/components/theme-provider";
 import { useSearchProducts } from "@/hooks/use-products";
 import type { Product } from "@shared/schema";
@@ -12,7 +11,7 @@ export function Header() {
   const { theme, toggleTheme } = useTheme();
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  const [, setLocation] = useLocation();
+  const [location, setLocation] = useLocation();
   const { data: searchResults } = useSearchProducts(searchQuery);
   const searchRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -47,6 +46,8 @@ export function Header() {
       setSearchQuery("");
     }
   };
+
+  const isSync = location.startsWith("/admin/sync");
 
   return (
     <header className="sticky top-0 z-[9999] border-b bg-background/80 backdrop-blur-xl">
@@ -114,6 +115,17 @@ export function Header() {
         </div>
 
         <div className="flex items-center gap-1">
+          <Link href="/admin/sync">
+            <Button
+              size="sm"
+              variant={isSync ? "secondary" : "ghost"}
+              data-testid="link-admin-sync"
+            >
+              <RefreshCw className="mr-2 h-4 w-4" />
+              <span className="hidden sm:inline">Sync WC</span>
+            </Button>
+          </Link>
+
           <Button
             size="icon"
             variant="ghost"

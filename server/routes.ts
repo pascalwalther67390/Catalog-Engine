@@ -2,6 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import type { ProductFilters } from "./storage";
+import { getSyncPreview, syncProducts, getSyncLogs, checkConfig } from "./woocommerce";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -62,6 +63,19 @@ export async function registerRoutes(
     }
   });
 
+  app.put("/api/products/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const updated = await storage.updateProduct(id, req.body);
+      if (!updated) {
+        return res.status(404).json({ message: "Product not found" });
+      }
+      res.json(updated);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to update product" });
+    }
+  });
+
   app.get("/api/products/:id/recommendations", async (req, res) => {
     try {
       const id = parseInt(req.params.id);
@@ -87,6 +101,52 @@ export async function registerRoutes(
       res.json(brands);
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch brands" });
+    }
+  });
+
+  app.get("/api/sync/config", async (_req, res) => {
+    try {
+      const config = checkConfig();
+      res.json(config);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to check config" });
+    }
+  });
+
+  app.get("/api/sync/preview", async (_req, res) => {
+    try {
+      const config = checkConfig();
+      if (!config.configured) {
+        return res.status(400).json({ message: `Missing configuration: ${config.missing.join(", ")}` });
+      }
+      const preview = await getSyncPreview();
+      res.json(preview);
+    } catch (error: any) {
+      res.status(500).json({ message: `Sync preview failed: ${error.message}` });
+    }
+  });
+
+  app.post("/api/sync/run", async (req, res) => {
+    try {
+      const config = checkConfig();
+      if (!config.configured) {
+        return res.status(400).json({ message: `Missing configuration: ${config.missing.join(", ")}` });
+      }
+      const dryRun = req.body.dryRun === true;
+      const result = await syncProducts(dryRun);
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ message: `Sync failed: ${error.message}` });
+    }
+  });
+
+  app.get("/api/sync/logs", async (req, res) => {
+    try {
+      const limit = parseInt(String(req.query.limit || "100"));
+      const logs = await getSyncLogs(limit);
+      res.json(logs);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch sync logs" });
     }
   });
 

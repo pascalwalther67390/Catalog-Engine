@@ -5,6 +5,7 @@ import { eq, ilike, and, gte, lte, inArray, desc, asc, sql, or } from "drizzle-o
 export interface IStorage {
   getProducts(filters?: ProductFilters): Promise<Product[]>;
   getProduct(id: number): Promise<Product | undefined>;
+  updateProduct(id: number, data: Partial<InsertProduct>): Promise<Product | undefined>;
   getCategories(): Promise<string[]>;
   getBrands(): Promise<string[]>;
   searchProducts(query: string): Promise<Product[]>;
@@ -89,6 +90,11 @@ export class DatabaseStorage implements IStorage {
   async getProduct(id: number): Promise<Product | undefined> {
     const [product] = await db.select().from(products).where(eq(products.id, id));
     return product;
+  }
+
+  async updateProduct(id: number, data: Partial<InsertProduct>): Promise<Product | undefined> {
+    const [updated] = await db.update(products).set(data).where(eq(products.id, id)).returning();
+    return updated;
   }
 
   async getCategories(): Promise<string[]> {

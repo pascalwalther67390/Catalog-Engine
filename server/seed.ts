@@ -16,6 +16,7 @@ const seedProducts = [
     tags: ["wireless", "noise-cancelling", "premium", "bluetooth"],
     inStock: true,
     featured: true,
+    sku: "SC-HP-001",
   },
   {
     name: "Apex Ultra Smartwatch",
@@ -30,6 +31,7 @@ const seedProducts = [
     tags: ["smartwatch", "fitness", "health", "gps"],
     inStock: true,
     featured: true,
+    sku: "TV-SW-001",
   },
   {
     name: "Echo Portable Speaker",
@@ -44,6 +46,7 @@ const seedProducts = [
     tags: ["portable", "waterproof", "bluetooth", "outdoor"],
     inStock: true,
     featured: false,
+    sku: "SC-SP-001",
   },
   {
     name: "ProShot Mirrorless Camera",
@@ -58,6 +61,7 @@ const seedProducts = [
     tags: ["mirrorless", "4k", "professional", "full-frame"],
     inStock: true,
     featured: true,
+    sku: "OL-CM-001",
   },
   {
     name: "AirPods Elite",
@@ -72,6 +76,7 @@ const seedProducts = [
     tags: ["wireless", "earbuds", "spatial-audio", "compact"],
     inStock: true,
     featured: true,
+    sku: "TV-EB-001",
   },
   {
     name: "UltraBook Pro 16",
@@ -86,6 +91,7 @@ const seedProducts = [
     tags: ["laptop", "ultrabook", "professional", "portable"],
     inStock: true,
     featured: true,
+    sku: "TV-LP-001",
   },
   {
     name: "Phantom RGB Mechanical Keyboard",
@@ -100,6 +106,7 @@ const seedProducts = [
     tags: ["mechanical", "rgb", "gaming", "programmable"],
     inStock: true,
     featured: false,
+    sku: "KF-KB-001",
   },
   {
     name: "CurveView 34 Ultrawide Monitor",
@@ -114,6 +121,7 @@ const seedProducts = [
     tags: ["ultrawide", "curved", "gaming", "4k"],
     inStock: true,
     featured: true,
+    sku: "OL-MN-001",
   },
   {
     name: "Urban Explorer Leather Backpack",
@@ -128,6 +136,7 @@ const seedProducts = [
     tags: ["leather", "laptop", "travel", "premium"],
     inStock: true,
     featured: false,
+    sku: "CH-BP-001",
   },
   {
     name: "MagCharge Wireless Charging Pad",
@@ -142,6 +151,7 @@ const seedProducts = [
     tags: ["wireless", "charging", "fast-charge", "magnetic"],
     inStock: false,
     featured: false,
+    sku: "TV-CH-001",
   },
 ];
 

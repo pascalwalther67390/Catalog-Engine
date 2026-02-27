@@ -1,13 +1,14 @@
 # E-Commerce Catalog App
 
 ## Overview
-A full-stack e-commerce catalog application featuring smart search, dynamic filters, rich product cards, and personalized recommendations.
+A full-stack e-commerce catalog application featuring smart search, dynamic filters, rich product cards, personalized recommendations, and WooCommerce synchronization.
 
 ## Architecture
 - **Frontend**: React SPA with Tailwind CSS and Shadcn UI components
 - **Backend**: Express.js API server
 - **Database**: PostgreSQL (Neon) via Drizzle ORM
 - **Routing**: wouter for client-side routing
+- **WooCommerce**: REST API sync via wc/v3 and wp/v2/media
 
 ## Key Features
 - Smart search with real-time dropdown results
@@ -19,25 +20,31 @@ A full-stack e-commerce catalog application featuring smart search, dynamic filt
 - Dark/light theme toggle
 - Responsive design for mobile and desktop
 - Personalized "You May Also Like" recommendations based on product category
+- WooCommerce sync with dry-run preview and full sync
+- SKU-based product identification
+- Image versioning with hash-based change detection
+- Sync logging with full operation journal
 
 ## File Structure
 
 ### Shared
-- `shared/schema.ts` - Drizzle schema for products table, Zod validation schemas, TypeScript types
+- `shared/schema.ts` - Drizzle schema for products and sync_logs tables, Zod validation schemas, TypeScript types
 
 ### Server
 - `server/index.ts` - Express app setup, middleware, server startup with seed
 - `server/db.ts` - Database connection (Neon PostgreSQL)
-- `server/storage.ts` - Storage interface and DatabaseStorage implementation with filtering/search
-- `server/routes.ts` - API routes (/api/products, /api/categories, /api/brands, search, recommendations)
-- `server/seed.ts` - Database seeding with 10 product entries
+- `server/storage.ts` - Storage interface and DatabaseStorage implementation with filtering/search/update
+- `server/routes.ts` - API routes for products, categories, brands, search, recommendations, and sync
+- `server/seed.ts` - Database seeding with 10 product entries (includes SKUs)
+- `server/woocommerce.ts` - WooCommerce sync service (preview, sync, media upload/replace, logging)
 
 ### Client
 - `client/src/App.tsx` - Root component with routing and providers
 - `client/src/pages/home.tsx` - Main catalog page with filters, sort, and product grid
 - `client/src/pages/product-detail.tsx` - Individual product page with recommendations
-- `client/src/components/header.tsx` - Site header with search bar and theme toggle
-- `client/src/components/product-card.tsx` - Product card component with hover states
+- `client/src/pages/sync.tsx` - Admin WooCommerce sync page with preview, dry-run, sync, logs
+- `client/src/components/header.tsx` - Site header with search bar, sync nav, and theme toggle
+- `client/src/components/product-card.tsx` - Product card component
 - `client/src/components/product-filters.tsx` - Filter sidebar component
 - `client/src/components/product-quick-view.tsx` - Quick view modal dialog
 - `client/src/components/featured-section.tsx` - Featured products hero section
@@ -50,13 +57,35 @@ A full-stack e-commerce catalog application featuring smart search, dynamic filt
 - Generated AI product images stored in `client/public/images/`
 
 ## API Endpoints
-- `GET /api/products` - List products with optional filters (category, brand, price range, rating, stock, sort, search)
+- `GET /api/products` - List products with optional filters
 - `GET /api/products/featured` - Featured products
 - `GET /api/products/search?q=` - Search products
 - `GET /api/products/:id` - Single product
+- `PUT /api/products/:id` - Update product
 - `GET /api/products/:id/recommendations` - Related product recommendations
 - `GET /api/categories` - All categories
 - `GET /api/brands` - All brands
+- `GET /api/sync/config` - Check WooCommerce configuration status
+- `GET /api/sync/preview` - Preview sync differences (NEW/UPDATE/OK)
+- `POST /api/sync/run` - Execute sync (body: { dryRun: boolean })
+- `GET /api/sync/logs` - Fetch sync operation logs
+
+## Environment Variables
+- `DATABASE_URL` - PostgreSQL connection string
+- `WP_BASE_URL` - WordPress site base URL
+- `WC_CONSUMER_KEY` - WooCommerce REST API consumer key
+- `WC_CONSUMER_SECRET` - WooCommerce REST API consumer secret
+- `WP_USER` - WordPress username for media API
+- `WP_APP_PASSWORD` - WordPress application password for media API
+
+## Database Schema
+### products table
+- id, name, description, price, originalPrice, category, brand, rating, reviewCount
+- image, tags, inStock, featured
+- sku (unique), wcProductId, wcImageMediaId, imageHash, lastSyncedAt
+
+### sync_logs table
+- id, productId, sku, operation, status, message, details, createdAt
 
 ## Design Theme
 - Primary color: Purple/Violet (262, 83%, 58%)
