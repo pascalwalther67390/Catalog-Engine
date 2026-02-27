@@ -131,11 +131,13 @@ function computeDiffs(product: Product, wcProduct: any): string[] {
   if (!isVariable) {
     const wcRegularPrice = wcProduct.regular_price || "";
     const localRegularPrice = product.originalPrice ? String(product.originalPrice) : String(product.price);
-    if (wcRegularPrice && wcRegularPrice !== localRegularPrice) diffs.push(`Regular price: ${wcRegularPrice} → ${localRegularPrice}`);
+    if (wcRegularPrice && parseFloat(wcRegularPrice) !== parseFloat(localRegularPrice)) diffs.push(`Regular price: ${wcRegularPrice} → ${localRegularPrice}`);
 
     const wcSalePrice = wcProduct.sale_price || "";
     const localSalePrice = product.originalPrice ? String(product.price) : "";
-    if (wcSalePrice !== localSalePrice) diffs.push(`Sale price: "${wcSalePrice}" → "${localSalePrice}"`);
+    const wcSaleNum = wcSalePrice ? parseFloat(wcSalePrice) : 0;
+    const localSaleNum = localSalePrice ? parseFloat(localSalePrice) : 0;
+    if (wcSaleNum !== localSaleNum) diffs.push(`Sale price: "${wcSalePrice}" → "${localSalePrice}"`);
   }
 
   const wcDescPlain = stripHtml(wcProduct.description || "");
