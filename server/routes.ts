@@ -2,6 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import type { ProductFilters } from "./storage";
+import { insertProductSchema } from "@shared/schema";
 import { getSyncPreview, syncProducts, getImportPreview, importProducts, getSyncLogs, checkConfig } from "./woocommerce";
 
 export async function registerRoutes(
@@ -63,16 +64,46 @@ export async function registerRoutes(
     }
   });
 
+  app.post("/api/products", async (req, res) => {
+    try {
+      const parsed = insertProductSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: `Validation error: ${parsed.error.issues.map(i => i.message).join(", ")}` });
+      }
+      const product = await storage.createProduct(parsed.data);
+      res.status(201).json(product);
+    } catch (error: any) {
+      res.status(500).json({ message: `Failed to create product: ${error.message}` });
+    }
+  });
+
   app.put("/api/products/:id", async (req, res) => {
     try {
       const id = parseInt(req.params.id);
-      const updated = await storage.updateProduct(id, req.body);
+      const parsed = insertProductSchema.partial().safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: `Validation error: ${parsed.error.issues.map(i => i.message).join(", ")}` });
+      }
+      const updated = await storage.updateProduct(id, parsed.data);
       if (!updated) {
         return res.status(404).json({ message: "Product not found" });
       }
       res.json(updated);
     } catch (error) {
       res.status(500).json({ message: "Failed to update product" });
+    }
+  });
+
+  app.delete("/api/products/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const deleted = await storage.deleteProduct(id);
+      if (!deleted) {
+        return res.status(404).json({ message: "Product not found" });
+      }
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to delete product" });
     }
   });
 

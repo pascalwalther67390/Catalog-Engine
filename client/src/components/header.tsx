@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { Link, useLocation } from "wouter";
-import { Search, Sun, Moon, ShoppingBag, X, RefreshCw } from "lucide-react";
+import { Search, Sun, Moon, ShoppingBag, X, RefreshCw, Package } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useTheme } from "@/components/theme-provider";
@@ -48,6 +48,7 @@ export function Header() {
   };
 
   const isSync = location.startsWith("/admin/sync");
+  const isAdminProducts = location.startsWith("/admin/products");
 
   return (
     <header className="sticky top-0 z-[9999] border-b bg-background/80 backdrop-blur-xl">
@@ -57,7 +58,7 @@ export function Header() {
             <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary">
               <ShoppingBag className="h-4 w-4 text-primary-foreground" />
             </div>
-            <span className="text-lg font-semibold tracking-tight">Catalog</span>
+            <span className="text-lg font-semibold tracking-tight">Catalogue</span>
           </div>
         </Link>
 
@@ -100,7 +101,7 @@ export function Header() {
                       <p className="truncate text-sm font-medium">{product.name}</p>
                       <p className="text-xs text-muted-foreground">{product.brand} &middot; {product.category}</p>
                     </div>
-                    <span className="text-sm font-semibold">${product.price}</span>
+                    <span className="text-sm font-semibold">{Number(product.price).toFixed(2)} &euro;</span>
                   </button>
                 ))}
               </div>
@@ -115,6 +116,17 @@ export function Header() {
         </div>
 
         <div className="flex items-center gap-1">
+          <Link href="/admin/products">
+            <Button
+              size="sm"
+              variant={isAdminProducts ? "secondary" : "ghost"}
+              data-testid="link-admin-products"
+            >
+              <Package className="mr-2 h-4 w-4" />
+              <span className="hidden sm:inline">Produits</span>
+            </Button>
+          </Link>
+
           <Link href="/admin/sync">
             <Button
               size="sm"
@@ -175,7 +187,7 @@ export function Header() {
                   <img src={product.image} alt={product.name} className="h-8 w-8 rounded-md bg-muted object-cover" />
                   <div className="flex-1 min-w-0">
                     <p className="truncate text-sm font-medium">{product.name}</p>
-                    <p className="text-xs text-muted-foreground">${product.price}</p>
+                    <p className="text-xs text-muted-foreground">{Number(product.price).toFixed(2)} &euro;</p>
                   </div>
                 </button>
               ))}

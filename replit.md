@@ -43,7 +43,8 @@ A full-stack e-commerce catalog application featuring smart search, dynamic filt
 - `client/src/pages/home.tsx` - Main catalog page with filters, sort, and product grid
 - `client/src/pages/product-detail.tsx` - Individual product page with recommendations
 - `client/src/pages/sync.tsx` - Admin WooCommerce sync page with Import/Export modes, preview, dry-run, sync, logs
-- `client/src/components/header.tsx` - Site header with search bar, sync nav, and theme toggle
+- `client/src/pages/admin-products.tsx` - Product CRUD admin page (create, edit, delete)
+- `client/src/components/header.tsx` - Site header with search bar, admin nav (Produits, Sync WC), and theme toggle
 - `client/src/components/product-card.tsx` - Product card component
 - `client/src/components/product-filters.tsx` - Filter sidebar component
 - `client/src/components/product-quick-view.tsx` - Quick view modal dialog
@@ -61,7 +62,9 @@ A full-stack e-commerce catalog application featuring smart search, dynamic filt
 - `GET /api/products/featured` - Featured products
 - `GET /api/products/search?q=` - Search products
 - `GET /api/products/:id` - Single product
+- `POST /api/products` - Create new product
 - `PUT /api/products/:id` - Update product
+- `DELETE /api/products/:id` - Delete product
 - `GET /api/products/:id/recommendations` - Related product recommendations
 - `GET /api/categories` - All categories
 - `GET /api/brands` - All brands
