@@ -13,6 +13,7 @@ export interface IStorage {
   getRecommendations(productId: number): Promise<Product[]>;
   createProduct(product: InsertProduct): Promise<Product>;
   getProductBySku(sku: string): Promise<Product | undefined>;
+  getProductByWcProductId(wcProductId: number): Promise<Product | undefined>;
   getUser(id: string): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
@@ -146,6 +147,11 @@ export class DatabaseStorage implements IStorage {
 
   async getProductBySku(sku: string): Promise<Product | undefined> {
     const [product] = await db.select().from(products).where(eq(products.sku, sku));
+    return product;
+  }
+
+  async getProductByWcProductId(wcProductId: number): Promise<Product | undefined> {
+    const [product] = await db.select().from(products).where(eq(products.wcProductId, wcProductId));
     return product;
   }
 

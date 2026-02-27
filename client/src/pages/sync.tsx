@@ -127,7 +127,7 @@ function ImportPreviewRow({ item }: { item: ImportSyncPreview }) {
         <div className="flex-1 min-w-0">
           <p className="text-sm font-medium truncate" data-testid={`text-import-name-${item.wcProduct.id}`}>{item.wcProduct.name}</p>
           <p className="text-xs text-muted-foreground">
-            SKU: {item.wcProduct.sku} &middot; WC #{item.wcProduct.id}
+            {item.wcProduct.sku ? `SKU: ${item.wcProduct.sku} · ` : ""}WC #{item.wcProduct.id}
             {item.localProduct && <span> &middot; Local #{item.localProduct.id}</span>}
           </p>
         </div>
