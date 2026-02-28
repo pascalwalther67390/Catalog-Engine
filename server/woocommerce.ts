@@ -277,6 +277,35 @@ async function replaceWpMedia(mediaId: number, filePath: string, filename: strin
   return res.json();
 }
 
+function getPublicImageUrl(imagePath: string): string {
+  const devDomain = process.env.REPLIT_DEV_DOMAIN;
+  if (devDomain) {
+    return `https://${devDomain}${imagePath.startsWith("/") ? "" : "/"}${imagePath}`;
+  }
+  return `http://localhost:5000${imagePath.startsWith("/") ? "" : "/"}${imagePath}`;
+}
+
+async function uploadImageViaWcApi(wcProductId: number, imagePath: string): Promise<number | null> {
+  const imageUrl = getPublicImageUrl(imagePath);
+  const body: any = {
+    images: [{ src: imageUrl }],
+  };
+  const res = await fetch(wcUrl(`products/${wcProductId}`), {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`WC image update failed (${res.status}): ${text}`);
+  }
+  const data = await res.json();
+  if (data.images && data.images.length > 0) {
+    return data.images[0].id;
+  }
+  return null;
+}
+
 async function setProductImage(wcProductId: number, mediaId: number): Promise<void> {
   const res = await fetch(wcUrl(`products/${wcProductId}`), {
     method: "PUT",
@@ -408,15 +437,20 @@ export async function syncProducts(dryRun: boolean = false, productIds?: number[
         let imageError: string | null = null;
         if (product.image) {
           try {
-            const ext = path.extname(product.image) || ".png";
-            const filename = `${product.sku || `product-${product.id}`}${ext}`;
-            const mediaResult = await uploadWpMedia(product.image, filename);
-            mediaId = mediaResult.id;
-            await setProductImage(wcProductId, mediaId);
-            await addLog(product.id, product.sku, "MEDIA_UPLOAD", "success", `Uploaded media #${mediaId}`);
-          } catch (imgErr: any) {
-            imageError = imgErr.message;
-            await addLog(product.id, product.sku, "MEDIA_UPLOAD", "error", `Image upload failed: ${imgErr.message}`);
+            mediaId = await uploadImageViaWcApi(wcProductId, product.image);
+            await addLog(product.id, product.sku, "MEDIA_UPLOAD", "success", `Image uploaded via WC API${mediaId ? ` (media #${mediaId})` : ""}`);
+          } catch (wcImgErr: any) {
+            try {
+              const ext = path.extname(product.image) || ".png";
+              const filename = `${product.sku || `product-${product.id}`}${ext}`;
+              const mediaResult = await uploadWpMedia(product.image, filename);
+              mediaId = mediaResult.id;
+              await setProductImage(wcProductId, mediaId);
+              await addLog(product.id, product.sku, "MEDIA_UPLOAD", "success", `Image uploaded via WP Media #${mediaId}`);
+            } catch (wpImgErr: any) {
+              imageError = wcImgErr.message;
+              await addLog(product.id, product.sku, "MEDIA_UPLOAD", "error", `Image upload failed: ${wcImgErr.message}`);
+            }
           }
         }
 
@@ -468,23 +502,25 @@ export async function syncProducts(dryRun: boolean = false, productIds?: number[
 
         if (imageChanged && product.image) {
           try {
-            const ext = path.extname(product.image) || ".png";
-            const filename = `${product.sku || `product-${product.id}`}${ext}`;
-
-            if (product.wcImageMediaId) {
-              const mediaResult = await replaceWpMedia(product.wcImageMediaId, product.image, filename);
-              mediaId = mediaResult.id;
-              await addLog(product.id, product.sku, "MEDIA_REPLACE", "success", `Replaced media #${mediaId}`);
-            } else {
-              const mediaResult = await uploadWpMedia(product.image, filename);
-              mediaId = mediaResult.id;
-              await addLog(product.id, product.sku, "MEDIA_UPLOAD", "success", `Uploaded new media #${mediaId}`);
+            mediaId = await uploadImageViaWcApi(wcProductId, product.image);
+            await addLog(product.id, product.sku, "MEDIA_UPLOAD", "success", `Image uploaded via WC API${mediaId ? ` (media #${mediaId})` : ""}`);
+          } catch (wcImgErr: any) {
+            try {
+              const ext = path.extname(product.image) || ".png";
+              const filename = `${product.sku || `product-${product.id}`}${ext}`;
+              if (product.wcImageMediaId) {
+                const mediaResult = await replaceWpMedia(product.wcImageMediaId, product.image, filename);
+                mediaId = mediaResult.id;
+              } else {
+                const mediaResult = await uploadWpMedia(product.image, filename);
+                mediaId = mediaResult.id;
+              }
+              await setProductImage(wcProductId, mediaId!);
+              await addLog(product.id, product.sku, "MEDIA_UPLOAD", "success", `Image uploaded via WP Media #${mediaId}`);
+            } catch (wpImgErr: any) {
+              imageError = wcImgErr.message;
+              await addLog(product.id, product.sku, "MEDIA_SYNC", "error", `Image sync failed: ${wcImgErr.message}`);
             }
-
-            await setProductImage(wcProductId, mediaId!);
-          } catch (imgErr: any) {
-            imageError = imgErr.message;
-            await addLog(product.id, product.sku, "MEDIA_SYNC", "error", `Image sync failed: ${imgErr.message}`);
           }
         }
 
