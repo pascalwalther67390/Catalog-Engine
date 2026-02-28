@@ -322,7 +322,8 @@ export async function getSyncPreview(): Promise<ProductSyncPreview[]> {
       }
     } else {
       const currentHash = computeImageHash(product.image);
-      const imageChanged = currentHash !== null && currentHash !== product.imageHash;
+      const imageChanged = (currentHash !== null && currentHash !== product.imageHash) ||
+        (product.image && !product.wcImageMediaId);
 
       const lookup = await lookupWcProduct(product);
 
@@ -341,7 +342,7 @@ export async function getSyncPreview(): Promise<ProductSyncPreview[]> {
         }
 
         const diffs = computeDiffs(product, wcProduct);
-        if (imageChanged) diffs.push("Image file has been modified");
+        if (imageChanged) diffs.push("Image modifiée (sera uploadée vers WordPress)");
 
         if (diffs.length > 0) {
           syncStatus = syncStatus! || "UPDATE";
@@ -435,7 +436,8 @@ export async function syncProducts(dryRun: boolean = false, productIds?: number[
 
         const diffs = computeDiffs(product, wcProduct);
         const currentHash = computeImageHash(product.image);
-        const imageChanged = currentHash !== null && currentHash !== product.imageHash;
+        const imageChanged = (currentHash !== null && currentHash !== product.imageHash) ||
+          (product.image && !product.wcImageMediaId);
         if (imageChanged) diffs.push("Image changed");
 
         const needsIdLink = product.wcProductId !== wcProductId;
