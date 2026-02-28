@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, lazy, Suspense } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { Plus, Pencil, Trash2, Search, ChevronDown, ChevronUp, ExternalLink, X, ImageIcon } from "lucide-react";
@@ -10,12 +10,12 @@ import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Product } from "@shared/schema";
+const HtmlEditor = lazy(() => import("@/components/html-editor"));
 
 interface ProductFormData {
   name: string;
@@ -332,13 +332,27 @@ export default function AdminProducts() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="description">Description</Label>
-              <Textarea id="description" rows={4} value={form.description} onChange={(e) => updateField("description", e.target.value)} data-testid="input-description" />
+              <Label>Description</Label>
+              <Suspense fallback={<Skeleton className="h-40 w-full rounded-md" />}>
+                <HtmlEditor
+                  value={form.description}
+                  onChange={(val) => updateField("description", val)}
+                  placeholder="Description du produit..."
+                  data-testid="input-description"
+                />
+              </Suspense>
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="shortDescription">Description courte</Label>
-              <Textarea id="shortDescription" rows={2} value={form.shortDescription} onChange={(e) => updateField("shortDescription", e.target.value)} data-testid="input-short-description" />
+              <Label>Description courte (résumé)</Label>
+              <Suspense fallback={<Skeleton className="h-24 w-full rounded-md" />}>
+                <HtmlEditor
+                  value={form.shortDescription}
+                  onChange={(val) => updateField("shortDescription", val)}
+                  placeholder="Résumé du produit..."
+                  data-testid="input-short-description"
+                />
+              </Suspense>
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">

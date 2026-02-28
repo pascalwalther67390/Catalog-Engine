@@ -52,6 +52,7 @@ A full-stack e-commerce catalog application featuring smart search, dynamic filt
 - `client/src/components/sort-select.tsx` - Sort dropdown
 - `client/src/components/product-grid-skeleton.tsx` - Loading skeleton
 - `client/src/components/theme-provider.tsx` - Dark/light theme context
+- `client/src/components/html-editor.tsx` - WYSIWYG HTML editor (react-quill-new) for descriptions
 - `client/src/hooks/use-products.ts` - React Query hooks for all product data fetching
 
 ### Product Images

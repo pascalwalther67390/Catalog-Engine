@@ -261,3 +261,39 @@
     inset: -1px;
   }
 }
+
+.quill .ql-toolbar {
+  border-color: hsl(var(--border)) !important;
+  border-radius: calc(var(--radius) - 2px) calc(var(--radius) - 2px) 0 0;
+  background: hsl(var(--muted));
+}
+.quill .ql-container {
+  border-color: hsl(var(--border)) !important;
+  border-radius: 0 0 calc(var(--radius) - 2px) calc(var(--radius) - 2px);
+  font-family: inherit;
+  font-size: 0.875rem;
+  min-height: 100px;
+}
+.quill .ql-editor {
+  min-height: 100px;
+  color: hsl(var(--foreground));
+}
+.quill .ql-editor.ql-blank::before {
+  color: hsl(var(--muted-foreground));
+  font-style: normal;
+}
+.dark .quill .ql-toolbar {
+  background: hsl(var(--muted));
+}
+.dark .quill .ql-toolbar .ql-stroke {
+  stroke: hsl(var(--foreground));
+}
+.dark .quill .ql-toolbar .ql-fill {
+  fill: hsl(var(--foreground));
+}
+.dark .quill .ql-toolbar .ql-picker-label {
+  color: hsl(var(--foreground));
+}
+.dark .quill .ql-editor {
+  background: hsl(var(--background));
+}
