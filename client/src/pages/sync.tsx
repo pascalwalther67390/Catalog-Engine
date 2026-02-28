@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import {
@@ -21,7 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import { Skeleton } from "@/components/ui/skeleton";
+
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
@@ -276,20 +276,90 @@ function SyncResultsCard({ data, variables }: { data: any; variables: any }) {
   );
 }
 
-function PreviewSkeleton() {
+function LoadingProgress({ direction }: { direction: "export" | "import" }) {
+  const [elapsed, setElapsed] = useState(0);
+  const [dotCount, setDotCount] = useState(0);
+
+  useEffect(() => {
+    const start = Date.now();
+    const timer = setInterval(() => {
+      setElapsed(Math.floor((Date.now() - start) / 1000));
+      setDotCount((d) => (d + 1) % 4);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const steps = direction === "export"
+    ? [
+        "Récupération des produits locaux",
+        "Connexion à WooCommerce",
+        "Récupération du catalogue WooCommerce",
+        "Comparaison des produits",
+        "Calcul des différences",
+      ]
+    : [
+        "Connexion à WooCommerce",
+        "Récupération du catalogue WooCommerce",
+        "Comparaison avec les produits locaux",
+        "Calcul des différences",
+      ];
+
+  const activeStep = Math.min(Math.floor(elapsed / 4), steps.length - 1);
+  const dots = ".".repeat(dotCount);
+
+  const formatTime = (s: number) => {
+    const m = Math.floor(s / 60);
+    const sec = s % 60;
+    return m > 0 ? `${m}min ${sec.toString().padStart(2, "0")}s` : `${sec}s`;
+  };
+
   return (
-    <Card>
-      <div className="space-y-2 p-4">
-        {Array.from({ length: 5 }).map((_, i) => (
-          <div key={i} className="flex items-center gap-4">
-            <Skeleton className="h-10 w-10 rounded-md" />
-            <div className="flex-1">
-              <Skeleton className="h-4 w-48 mb-1" />
-              <Skeleton className="h-3 w-32" />
-            </div>
-            <Skeleton className="h-5 w-16" />
+    <Card className="p-8" data-testid="loading-sync-preview">
+      <div className="flex flex-col items-center gap-6">
+        <div className="relative">
+          <div className="h-16 w-16 rounded-full border-4 border-muted flex items-center justify-center">
+            <RefreshCw className="h-7 w-7 text-primary animate-spin" />
           </div>
-        ))}
+        </div>
+
+        <div className="text-center space-y-2">
+          <p className="text-sm font-medium" data-testid="text-loading-step">
+            {steps[activeStep]}{dots}
+          </p>
+          <p className="text-xs text-muted-foreground" data-testid="text-loading-elapsed">
+            Temps écoulé : {formatTime(elapsed)}
+          </p>
+        </div>
+
+        <div className="w-full max-w-sm space-y-2">
+          {steps.map((step, i) => (
+            <div key={i} className="flex items-center gap-3">
+              <div className={`h-2 w-2 rounded-full shrink-0 transition-colors duration-300 ${
+                i < activeStep
+                  ? "bg-emerald-500"
+                  : i === activeStep
+                    ? "bg-primary animate-pulse"
+                    : "bg-muted"
+              }`} />
+              <span className={`text-xs transition-colors duration-300 ${
+                i < activeStep
+                  ? "text-emerald-600 dark:text-emerald-400"
+                  : i === activeStep
+                    ? "text-foreground font-medium"
+                    : "text-muted-foreground/60"
+              }`}>
+                {step}
+              </span>
+              {i < activeStep && (
+                <CheckCircle2 className="h-3 w-3 text-emerald-500 ml-auto shrink-0" />
+              )}
+            </div>
+          ))}
+        </div>
+
+        <p className="text-xs text-muted-foreground text-center max-w-xs mt-2">
+          Cette opération peut prendre jusqu'à une minute selon le nombre de produits dans votre boutique.
+        </p>
       </div>
     </Card>
   );
@@ -526,7 +596,7 @@ export default function SyncPage() {
             </div>
 
             {previewLoading ? (
-              <PreviewSkeleton />
+              <LoadingProgress direction={direction} />
             ) : previewData.length > 0 ? (
               <Card>
                 {isExport && actionableItems.length > 0 && (
@@ -596,7 +666,12 @@ export default function SyncPage() {
                   </Button>
                 </div>
                 {logsQuery.isLoading ? (
-                  <PreviewSkeleton />
+                  <Card className="p-8">
+                    <div className="flex flex-col items-center gap-3">
+                      <RefreshCw className="h-6 w-6 text-primary animate-spin" />
+                      <p className="text-sm text-muted-foreground">Chargement des logs...</p>
+                    </div>
+                  </Card>
                 ) : logsQuery.data && logsQuery.data.length > 0 ? (
                   <Card>
                     <div className="max-h-[600px] overflow-y-auto">
