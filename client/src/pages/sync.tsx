@@ -625,19 +625,29 @@ export default function SyncPage() {
                   </div>
                 )}
                 {isExport
-                  ? (previewData as ProductSyncPreview[]).map((item) => (
-                      <ExportPreviewRow
-                        key={item.product.id}
-                        item={item}
-                        checked={selectedIds.has(item.product.id)}
-                        onCheck={(checked) => toggleOne(item.product.id, checked)}
-                        onSyncOne={handleSyncOne}
-                        syncing={exportMutation.isPending}
-                      />
-                    ))
-                  : (previewData as ImportSyncPreview[]).map((item) => (
-                      <ImportPreviewRow key={item.wcProduct.id} item={item} />
-                    ))}
+                  ? [...(previewData as ProductSyncPreview[])]
+                      .sort((a, b) => {
+                        const order: Record<string, number> = { UPDATE: 0, NEW: 1, OK: 2 };
+                        return (order[a.syncStatus] ?? 3) - (order[b.syncStatus] ?? 3);
+                      })
+                      .map((item) => (
+                        <ExportPreviewRow
+                          key={item.product.id}
+                          item={item}
+                          checked={selectedIds.has(item.product.id)}
+                          onCheck={(checked) => toggleOne(item.product.id, checked)}
+                          onSyncOne={handleSyncOne}
+                          syncing={exportMutation.isPending}
+                        />
+                      ))
+                  : [...(previewData as ImportSyncPreview[])]
+                      .sort((a, b) => {
+                        const order: Record<string, number> = { UPDATE: 0, NEW: 1, OK: 2 };
+                        return (order[a.syncStatus] ?? 3) - (order[b.syncStatus] ?? 3);
+                      })
+                      .map((item) => (
+                        <ImportPreviewRow key={item.wcProduct.id} item={item} />
+                      ))}
               </Card>
             ) : (
               <Card className="p-8 text-center">
