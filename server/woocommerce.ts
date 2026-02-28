@@ -146,6 +146,16 @@ function computeDiffs(product: Product, wcProduct: any): string[] {
     if (wcDescPlain !== localDescPlain) diffs.push("Description changed");
   }
 
+  if (product.wcShortDescription) {
+    const storedWcShortPlain = stripHtml(product.wcShortDescription);
+    const localShortPlain = stripHtml(product.shortDescription || "");
+    if (storedWcShortPlain !== localShortPlain) diffs.push("Résumé modifié");
+  } else {
+    const wcShortPlain = stripHtml(wcProduct.short_description || "");
+    const localShortPlain = stripHtml(product.shortDescription || "");
+    if (wcShortPlain !== localShortPlain) diffs.push("Résumé modifié");
+  }
+
   const wcStock = wcProduct.stock_status === "instock";
   if (wcStock !== product.inStock) diffs.push(`Stock: ${wcStock ? "in stock" : "out of stock"} → ${product.inStock ? "in stock" : "out of stock"}`);
 
