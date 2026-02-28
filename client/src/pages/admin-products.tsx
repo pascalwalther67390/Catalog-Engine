@@ -1,7 +1,7 @@
-import { useState, lazy, Suspense } from "react";
+import { useState, useRef, lazy, Suspense } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Link } from "wouter";
-import { Plus, Pencil, Trash2, Search, ChevronDown, ChevronUp, ExternalLink, X, ImageIcon } from "lucide-react";
+import { Plus, Pencil, Trash2, Search, ChevronDown, ChevronUp, ExternalLink, X, ImageIcon, Upload, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -99,6 +99,8 @@ export default function AdminProducts() {
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [deletingProduct, setDeletingProduct] = useState<Product | null>(null);
   const [form, setForm] = useState<ProductFormData>(emptyForm);
+  const [uploading, setUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const { data: products, isLoading } = useQuery<Product[]>({
     queryKey: ["/api/products"],
@@ -199,6 +201,41 @@ export default function AdminProducts() {
 
   const updateField = (field: keyof ProductFormData, value: string | boolean) => {
     setForm((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const handleImageUpload = async (file: File) => {
+    setUploading(true);
+    try {
+      if (editingProduct) {
+        const fd = new FormData();
+        fd.append("image", file);
+        const res = await fetch(`/api/products/${editingProduct.id}/upload-image`, { method: "POST", body: fd });
+        if (!res.ok) {
+          const err = await res.json();
+          throw new Error(err.message);
+        }
+        const data = await res.json();
+        updateField("image", data.image);
+        queryClient.invalidateQueries({ queryKey: ["/api/products"] });
+        toast({ title: "Image mise à jour", description: "La nouvelle image a été enregistrée." });
+      } else {
+        const fd = new FormData();
+        fd.append("image", file);
+        const res = await fetch("/api/upload-image", { method: "POST", body: fd });
+        if (!res.ok) {
+          const err = await res.json();
+          throw new Error(err.message);
+        }
+        const data = await res.json();
+        updateField("image", data.image);
+        toast({ title: "Image chargée", description: "L'image sera associée au produit à la création." });
+      }
+    } catch (err: any) {
+      toast({ title: "Erreur d'upload", description: err.message, variant: "destructive" });
+    } finally {
+      setUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
   };
 
   return (
@@ -355,15 +392,54 @@ export default function AdminProducts() {
               </Suspense>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="image">URL de l'image</Label>
-                <Input id="image" value={form.image} onChange={(e) => updateField("image", e.target.value)} data-testid="input-image" />
+            <div className="space-y-2">
+              <Label>Image du produit</Label>
+              <div className="flex items-start gap-4">
+                <div className="relative h-28 w-28 shrink-0 rounded-lg border bg-muted/50 overflow-hidden flex items-center justify-center">
+                  {form.image ? (
+                    <img src={form.image} alt="Aperçu" className="h-full w-full object-cover" data-testid="img-preview" />
+                  ) : (
+                    <ImageIcon className="h-8 w-8 text-muted-foreground" />
+                  )}
+                  {uploading && (
+                    <div className="absolute inset-0 bg-background/70 flex items-center justify-center">
+                      <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                    </div>
+                  )}
+                </div>
+                <div className="flex flex-col gap-2">
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) handleImageUpload(file);
+                    }}
+                    data-testid="input-file-image"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={uploading}
+                    onClick={() => fileInputRef.current?.click()}
+                    data-testid="button-upload-image"
+                  >
+                    <Upload className="mr-2 h-4 w-4" />
+                    {form.image ? "Remplacer l'image" : "Choisir une image"}
+                  </Button>
+                  {form.image && (
+                    <p className="text-xs text-muted-foreground truncate max-w-[200px]" data-testid="text-image-path">{form.image}</p>
+                  )}
+                </div>
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="weight">Poids (kg)</Label>
-                <Input id="weight" value={form.weight} onChange={(e) => updateField("weight", e.target.value)} data-testid="input-weight" />
-              </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="weight">Poids (kg)</Label>
+              <Input id="weight" value={form.weight} onChange={(e) => updateField("weight", e.target.value)} data-testid="input-weight" />
             </div>
 
             <div className="space-y-2">

@@ -1,9 +1,29 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
+import multer from "multer";
+import path from "path";
+import crypto from "crypto";
+import fs from "fs";
 import { storage } from "./storage";
 import type { ProductFilters } from "./storage";
 import { insertProductSchema } from "@shared/schema";
 import { getSyncPreview, syncProducts, getImportPreview, importProducts, getSyncLogs, checkConfig } from "./woocommerce";
+
+const imageUpload = multer({
+  storage: multer.diskStorage({
+    destination: path.resolve(process.cwd(), "client/public/images"),
+    filename: (_req, file, cb) => {
+      const ext = path.extname(file.originalname) || ".jpg";
+      const name = `upload-${Date.now()}-${crypto.randomBytes(4).toString("hex")}${ext}`;
+      cb(null, name);
+    },
+  }),
+  limits: { fileSize: 10 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    if (file.mimetype.startsWith("image/")) cb(null, true);
+    else cb(new Error("Seuls les fichiers image sont acceptés."));
+  },
+});
 
 export async function registerRoutes(
   httpServer: Server,
@@ -104,6 +124,43 @@ export async function registerRoutes(
       res.json({ success: true });
     } catch (error) {
       res.status(500).json({ message: "Failed to delete product" });
+    }
+  });
+
+  app.post("/api/products/:id/upload-image", imageUpload.single("image"), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const file = req.file;
+      if (!file) {
+        return res.status(400).json({ message: "Aucun fichier envoyé." });
+      }
+      const imagePath = `/images/${file.filename}`;
+      const buffer = fs.readFileSync(file.path);
+      const imageHash = crypto.createHash("md5").update(buffer).digest("hex");
+      const updated = await storage.updateProduct(id, {
+        image: imagePath,
+        imageHash,
+        wcImageMediaId: null,
+      });
+      if (!updated) {
+        return res.status(404).json({ message: "Produit non trouvé." });
+      }
+      res.json({ image: imagePath, imageHash });
+    } catch (error: any) {
+      res.status(500).json({ message: `Échec de l'upload : ${error.message}` });
+    }
+  });
+
+  app.post("/api/upload-image", imageUpload.single("image"), async (req, res) => {
+    try {
+      const file = req.file;
+      if (!file) {
+        return res.status(400).json({ message: "Aucun fichier envoyé." });
+      }
+      const imagePath = `/images/${file.filename}`;
+      res.json({ image: imagePath });
+    } catch (error: any) {
+      res.status(500).json({ message: `Échec de l'upload : ${error.message}` });
     }
   });
 
