@@ -462,6 +462,8 @@ export async function syncProducts(dryRun: boolean = false, productIds?: number[
           wcProductId: wcProductId,
           wcImageMediaId: mediaId,
           imageHash: currentHash || product.imageHash,
+          wcDescription: product.description,
+          wcShortDescription: product.shortDescription || product.description.substring(0, 200),
           lastSyncedAt: new Date(),
         }).where(eq(products.id, product.id));
 
@@ -531,6 +533,8 @@ export async function syncProducts(dryRun: boolean = false, productIds?: number[
           wcProductId: wcProductId,
           wcImageMediaId: mediaId,
           imageHash: currentHash || product.imageHash,
+          wcDescription: product.description,
+          wcShortDescription: product.shortDescription || product.description.substring(0, 200),
           lastSyncedAt: new Date(),
         }).where(eq(products.id, product.id));
 
