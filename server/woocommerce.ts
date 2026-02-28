@@ -287,8 +287,11 @@ function getPublicImageUrl(imagePath: string): string {
 
 async function uploadImageViaWcApi(wcProductId: number, imagePath: string): Promise<number | null> {
   const imageUrl = getPublicImageUrl(imagePath);
+  const filename = path.basename(imagePath);
+  const nameWithoutExt = path.basename(filename, path.extname(filename))
+    .replace(/-[a-f0-9]{6}$/, "");
   const body: any = {
-    images: [{ src: imageUrl }],
+    images: [{ src: imageUrl, name: nameWithoutExt, title: nameWithoutExt }],
   };
   const res = await fetch(wcUrl(`products/${wcProductId}`), {
     method: "PUT",

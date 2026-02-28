@@ -9,13 +9,22 @@ import type { ProductFilters } from "./storage";
 import { insertProductSchema } from "@shared/schema";
 import { getSyncPreview, syncProducts, getImportPreview, importProducts, getSyncLogs, checkConfig } from "./woocommerce";
 
+function sanitizeFilename(original: string): string {
+  const ext = path.extname(original) || ".jpg";
+  const base = path.basename(original, ext)
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-zA-Z0-9_-]/g, "_")
+    .replace(/_+/g, "_")
+    .substring(0, 80);
+  const uid = crypto.randomBytes(3).toString("hex");
+  return `${base}-${uid}${ext}`;
+}
+
 const imageUpload = multer({
   storage: multer.diskStorage({
     destination: path.resolve(process.cwd(), "client/public/images"),
     filename: (_req, file, cb) => {
-      const ext = path.extname(file.originalname) || ".jpg";
-      const name = `upload-${Date.now()}-${crypto.randomBytes(4).toString("hex")}${ext}`;
-      cb(null, name);
+      cb(null, sanitizeFilename(file.originalname));
     },
   }),
   limits: { fileSize: 10 * 1024 * 1024 },
