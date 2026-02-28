@@ -33,7 +33,8 @@ const getConfig = () => ({
 
 function wpAuth(): string {
   const { wpUser, wpAppPassword } = getConfig();
-  return "Basic " + Buffer.from(`${wpUser}:${wpAppPassword}`).toString("base64");
+  const cleanPassword = wpAppPassword.trim().replace(/\s+/g, " ");
+  return "Basic " + Buffer.from(`${wpUser}:${cleanPassword}`).toString("base64");
 }
 
 function wcUrl(endpoint: string): string {
@@ -463,6 +464,7 @@ export async function syncProducts(dryRun: boolean = false, productIds?: number[
         }
 
         let mediaId = product.wcImageMediaId;
+        let imageError: string | null = null;
 
         if (imageChanged && product.image) {
           try {
@@ -481,6 +483,7 @@ export async function syncProducts(dryRun: boolean = false, productIds?: number[
 
             await setProductImage(wcProductId, mediaId!);
           } catch (imgErr: any) {
+            imageError = imgErr.message;
             await addLog(product.id, product.sku, "MEDIA_SYNC", "error", `Image sync failed: ${imgErr.message}`);
           }
         }
@@ -492,7 +495,8 @@ export async function syncProducts(dryRun: boolean = false, productIds?: number[
           lastSyncedAt: new Date(),
         }).where(eq(products.id, product.id));
 
-        results.push({ sku: productLabel!, status: "UPDATED", message: `Updated WC product #${wcProductId}` });
+        const msg = `Updated WC product #${wcProductId}${imageError ? ` (image error: ${imageError})` : ""}`;
+        results.push({ sku: productLabel!, status: imageError ? "UPDATED_WITH_WARNINGS" : "UPDATED", message: msg });
         totalUpdated++;
       }
     } catch (err: any) {

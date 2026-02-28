@@ -38,6 +38,8 @@ function StatusBadge({ status }: { status: string }) {
     case "DRY_UPDATE":
     case "UPDATED":
       return <Badge data-testid={`badge-status-${status}`} className="text-xs bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400 border-0"><ArrowUpCircle className="h-3 w-3 mr-1" />UPDATE</Badge>;
+    case "UPDATED_WITH_WARNINGS":
+      return <Badge data-testid={`badge-status-${status}`} className="text-xs bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400 border-0"><AlertCircle className="h-3 w-3 mr-1" />WARNING</Badge>;
     case "DELETE":
       return <Badge data-testid={`badge-status-${status}`} variant="destructive" className="text-xs"><Trash2 className="h-3 w-3 mr-1" />DELETE</Badge>;
     case "OK":
